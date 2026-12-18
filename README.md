@@ -24,9 +24,9 @@ A MySQL and MariaDB plugin for open.mp and SA-MP. Its natives keep the names SA-
 
 ## Installation
 
-1. Download the latest release from [Releases](https://github.com/imshooter/omp-mysql/releases), the `windows-x86` or the `linux-x86` zip.
+1. Download the latest release from [Releases](https://github.com/imshooter/omp-mysql/releases), the zip for your server and system: `omp-windows-x86` or `omp-linux-x86` for open.mp, `samp-windows-x86` or `samp-linux-x86` for SA-MP. The binary is the same in all of them.
 2. On open.mp, place `mysql.dll` or `mysql.so` in the `components` folder. On SA-MP, place it in `plugins` and add it to the `plugins` line of `server.cfg`.
-3. Place `mysql.inc` in the include folder of the compiler, and include it with `#include <mysql>`.
+3. Place `mysql.inc` in the include folder of the compiler, `qawno/include` or `pawno/include`, and include it with `#include <mysql>`.
 
 Tested with open.mp 1.6.7 and SA-MP 0.3.7-R2, with MariaDB 10.4 on Windows and MariaDB 10.11 on Ubuntu 20.04, Debian 12 and Ubuntu 24.04. The Linux build needs glibc 2.28 or later, and OpenSSL 3.0 is linked into it, so it needs no other library.
 
