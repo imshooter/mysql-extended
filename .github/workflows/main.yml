@@ -73,6 +73,12 @@ jobs:
             echo "ERROR: mysql.so needs the libstdc++ or the OpenSSL of the system."
             exit 1
           fi
+          for export in ComponentEntryPoint Supports Load Unload AmxLoad AmxUnload ProcessTick; do
+            if ! nm -D --defined-only build/mysql.so | grep -q " $export$"; then
+              echo "ERROR: mysql.so does not export $export."
+              exit 1
+            fi
+          done
 
       - name: Prepare the Linux build
         run: |
@@ -85,12 +91,24 @@ jobs:
           cp external/argon2/LICENSE dist/LICENSE-argon2.txt
           cp external/crypt_blowfish/LICENSE dist/LICENSE-crypt_blowfish.txt
           cp external/yyjson/LICENSE dist/LICENSE-yyjson.txt
+          mkdir -p dist-samp/plugins dist-samp/pawno/include
+          cp dist/components/mysql.so dist-samp/plugins/
+          cp dist/qawno/include/mysql.inc dist-samp/pawno/include/
+          cp dist/LICENSE*.txt dist-samp/
 
       - name: Upload the Linux build
         uses: actions/upload-artifact@v4
         with:
           name: MySQL-linux-x86
           path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload the Linux build for SA-MP
+        uses: actions/upload-artifact@v4
+        with:
+          name: MySQL-samp-linux-x86
+          path: dist-samp/
           if-no-files-found: error
           retention-days: 14
 
