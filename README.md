@@ -167,7 +167,7 @@ The tests in [`tests`](tests) run as a gamemode against a database, and shut the
 
 ## Building
 
-CMake 3.19 or later fetches the open.mp SDK, the Pawn headers and MariaDB Connector/C 3.4.11. The server is 32 bit, so the plugin must be too.
+CMake 3.19 or later fetches the open.mp SDK, the Pawn headers and MariaDB Connector/C 3.4.11. The releases of the server are 32 bit, and the plugin must match it: `-A x64` builds it on Windows for the 64 bit server.
 
 On Windows, with Visual Studio 2022 or its Build Tools:
 
