@@ -6,6 +6,7 @@ static const gTests[][MAX_TEST_NAME] = {
     "InsertsNewRows",
     "UpdatesSavedRows",
     "SelectsByKey",
+    "FollowsTheNames",
     "FindsNoData",
     "AppliesTheCache",
     "DeletesRows",
@@ -31,6 +32,7 @@ static
 forward OnInserted(step);
 forward OnUpdated(step);
 forward OnSelected(step);
+forward OnSelectedInPart(step);
 forward OnNothing(step);
 forward OnDeleted(step);
 
@@ -105,6 +107,25 @@ public OnSelected(step) {
     ASSERT_SAME(gName, "O'Neil");
     ASSERT_EQ(gScore, 25);
     ASSERT_NEAR(gHealth, 75.5, 0.001);
+    Test_Done();
+
+    return 1;
+}
+
+test FollowsTheNames() {
+    gScore = 0;
+    gHealth = 0.0;
+    strcopy(gName, "kept");
+    Test_Async(3000);
+    ASSERT(orm_load(gOrm, "OnSelectedInPart", "i", 3));
+    ASSERT(orm_delvar(gOrm, "name"));
+}
+
+public OnSelectedInPart(step) {
+    ASSERT_SAME(gName, "kept");
+    ASSERT_EQ(gScore, 25);
+    ASSERT_NEAR(gHealth, 75.5, 0.001);
+    orm_addvar_string(gOrm, gName, sizeof (gName), "name");
     Test_Done();
 
     return 1;

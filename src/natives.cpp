@@ -519,6 +519,15 @@ void ormWrite(AMX* amx, const OrmVariable& variable, const char* text, uint32_t 
 	}
 }
 
+void ormRead(AMX* amx, const OrmVariable& variable, const ResultSet& set, uint32_t row) {
+	int column = set.find(variable.name);
+	const char* text = nullptr;
+	uint32_t length = 0;
+	if (column >= 0 && set.cell(row, uint32_t(column), text, length)) {
+		ormWrite(amx, variable, text, length);
+	}
+}
+
 void appendNames(const Orm& orm, std::string& query) {
 	for (size_t index = 0; index != orm.variables.size(); ++index) {
 		query.append(index == 0 ? "`" : ",`").append(orm.variables[index].name).push_back('`');
@@ -1441,24 +1450,16 @@ cell AMX_NATIVE_CALL n_orm_apply_cache(AMX* amx, const cell* params) {
 	if (orm == nullptr || result == nullptr || index < 0 || size_t(index) >= result->sets.size()) {
 		return false;
 	}
-	ResultSet& set = result->sets[size_t(index)];
+	const ResultSet& set = result->sets[size_t(index)];
 	if (params[2] < 0 || uint32_t(params[2]) >= set.rows) {
 		return false;
 	}
 	uint32_t row = uint32_t(params[2]);
-	auto apply = [&](const OrmVariable& variable) {
-		int column = set.find(variable.name);
-		const char* text = nullptr;
-		uint32_t length = 0;
-		if (column >= 0 && set.cell(row, uint32_t(column), text, length)) {
-			ormWrite(amx, variable, text, length);
-		}
-	};
 	if (orm->hasKey) {
-		apply(orm->key);
+		ormRead(amx, orm->key, set, row);
 	}
 	for (const OrmVariable& variable : orm->variables) {
-		apply(variable);
+		ormRead(amx, variable, set, row);
 	}
 	return true;
 }
@@ -2127,12 +2128,8 @@ void applyOrm(Script& script, Job& job) {
 			orm.error = OrmNoData;
 			return;
 		}
-		for (size_t index = 0; index != orm.variables.size(); ++index) {
-			const char* text = nullptr;
-			uint32_t length = 0;
-			if (set->cell(0, uint32_t(index), text, length)) {
-				ormWrite(script.amx, orm.variables[index], text, length);
-			}
+		for (const OrmVariable& variable : orm.variables) {
+			ormRead(script.amx, variable, *set, 0);
 		}
 	} else if (job.action == OrmAction::Insert && set != nullptr && set->insertId != 0 && orm.hasKey && orm.key.type == 'i') {
 		writeCell(script.amx, orm.key.address, cell(set->insertId));
