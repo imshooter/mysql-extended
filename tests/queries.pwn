@@ -13,9 +13,11 @@ static const gTests[][MAX_TEST_NAME] = {
     "RunsInOrder",
     "FailureCallsOnQueryError",
     "ErrorCallbackCallsBack",
+    "TellsErrorsWithLittleMemory",
     "RunsInParallel",
     "PassesCallbackValues",
     "RefusesBadCallbacks",
+    "SkipsCallsThatDoNotFit",
     "ReadsResultSets",
     "BuildsLongQueries",
     "JoinsBuiltQueries",
@@ -54,6 +56,8 @@ static
     MySQL:gLastHandle,
     gAnswered,
     bool:gWrongCall,
+    gLongText[16000],
+    gRoom,
     gReference,
     Cache:gSaved = MYSQL_INVALID_CACHE
 ;
@@ -62,6 +66,8 @@ forward OnOrdered(step);
 forward OnFailed(context);
 forward @Queries_FailureChecked();
 forward OnCalledAnyway(context);
+forward OnTooLong(const text[]);
+forward @Queries_TooLongChecked();
 forward OnParallel(step);
 forward OnValues(integer, decimal, Float:ratio, bool:flag, const text[], const list[], size, &reference);
 forward OnBatch(rows);
@@ -315,6 +321,37 @@ public OnCalledAnyway(context) {
     return 1;
 }
 
+test TellsErrorsWithLittleMemory() {
+    gErrors = 0;
+    gLastHandle = MYSQL_INVALID_HANDLE;
+    format(gLongText, sizeof (gLongText), "SELEKT ");
+
+    for (new i = strlen(gLongText); i != 1500; ++i) {
+        gLongText[i] = 'x';
+    }
+
+    FailWithLittleMemory();
+    ASSERT_EQ(gErrors, 1);
+    ASSERT_EQ(gLastError, 1064);
+    ASSERT_EQ(gLastHandle, gDatabase);
+    ASSERT_SAME(gLastCallback, "");
+}
+
+FailWithLittleMemory() {
+    new
+        room[256]
+    ;
+
+    room[0] = heapspace();
+
+    if (room[0] > 4000) {
+        FailWithLittleMemory();
+        return;
+    }
+
+    mysql_query(gDatabase, gLongText);
+}
+
 test RunsInParallel() {
     gAnswered = 0;
     Test_Async(3000);
@@ -369,6 +406,42 @@ test RefusesBadCallbacks() {
     ASSERT_FALSE(mysql_tquery(gDatabase, "SELECT 1", "OnValues", "a", list));
     ASSERT_FALSE(mysql_tquery(gDatabase, "SELECT 1", "OnValues", "as", list, "text"));
     ASSERT_FALSE(mysql_tquery(gDatabase, "SELECT 1", "OnOrdered", "z", 1));
+}
+
+test SkipsCallsThatDoNotFit() {
+    for (new i; i != sizeof (gLongText) - 1; ++i) {
+        gLongText[i] = 'x';
+    }
+
+    gWrongCall = false;
+    gRoom = 0;
+    Test_Async(3000);
+    SetTimer("@Queries_TooLongChecked", 0, false);
+}
+
+public OnTooLong(const text[]) {
+    gWrongCall = true;
+
+    return 1;
+}
+
+public @Queries_TooLongChecked() {
+    new const
+        room = heapspace()
+    ;
+
+    if (gRoom == 0) {
+        gRoom = room;
+        ASSERT(mysql_tquery(gDatabase, "SELECT 1", "OnTooLong", "s", gLongText));
+        SetTimer("@Queries_TooLongChecked", 200, false);
+        return 1;
+    }
+
+    ASSERT_FALSE(gWrongCall);
+    ASSERT_EQ(room, gRoom);
+    Test_Done();
+
+    return 1;
 }
 
 test ReadsResultSets() {

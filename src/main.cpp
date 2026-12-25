@@ -17,6 +17,9 @@ namespace {
 constexpr size_t LoggedQuery = 512;
 constexpr size_t PushedQuery = 1024;
 
+// The machine of SA-MP takes values larger than the free memory, so they are measured here first.
+constexpr size_t SpareCells = 16;
+
 double milliseconds(Clock::duration duration) {
 	return std::chrono::duration<double, std::milli>(duration).count();
 }
@@ -37,6 +40,87 @@ std::string clip(const std::string& query, size_t length) {
 int arguments(const cell* params) {
 	return int(params[0] / sizeof(cell));
 }
+
+const char* runTimeError(int error) {
+	switch (error) {
+		case AMX_ERR_ASSERT:
+			return "assertion failed";
+		case AMX_ERR_STACKERR:
+			return "the stack met the heap, which #pragma dynamic keeps apart";
+		case AMX_ERR_BOUNDS:
+			return "array index out of bounds";
+		case AMX_ERR_MEMACCESS:
+			return "invalid memory access";
+		case AMX_ERR_NATIVE:
+			return "a native failed";
+		case AMX_ERR_DIVIDE:
+			return "divide by zero";
+		default:
+			return "the script gave up";
+	}
+}
+
+size_t freeCells(AMX* amx) {
+	return size_t(std::max<cell>(amx->stk - amx->hea, 0)) / sizeof(cell);
+}
+
+class PublicCall {
+public:
+	explicit PublicCall(AMX* amx)
+		: amx_(amx)
+		, heap_(amx->hea)
+		, stack_(amx->stk) {
+	}
+
+	void push(cell value) {
+		if (error_ == AMX_ERR_NONE) {
+			error_ = amx::Push(amx_, value);
+		}
+	}
+
+	void push(const std::string& text) {
+		cell ignored = 0;
+		if (fits(text.size() + 1)) {
+			error_ = amx::PushString(amx_, &ignored, nullptr, text.c_str(), 0, 0);
+		}
+	}
+
+	void push(const std::vector<cell>& array) {
+		cell ignored = 0;
+		if (fits(array.size())) {
+			error_ = amx::PushArray(amx_, &ignored, nullptr, array.data(), int(array.size()));
+		}
+	}
+
+	void run(int index, const std::string& name) {
+		if (error_ != AMX_ERR_NONE) {
+			amx_->stk = stack_;
+			amx_->paramcount = 0;
+			amx::Release(amx_, heap_);
+			log(LogError, "[MySQL] %s was not called: its values need more memory than the script has left, which #pragma dynamic gives.", name.c_str());
+			return;
+		}
+		cell ignored = 0;
+		int error = amx::Exec(amx_, &ignored, index);
+		amx::Release(amx_, heap_);
+		if (error != AMX_ERR_NONE && error != AMX_ERR_SLEEP) {
+			log(LogError, "[MySQL] %s stopped with run time error %d: %s.", name.c_str(), error, runTimeError(error));
+		}
+	}
+
+private:
+	bool fits(size_t cells) {
+		if (error_ == AMX_ERR_NONE && cells + SpareCells > freeCells(amx_)) {
+			error_ = AMX_ERR_MEMORY;
+		}
+		return error_ == AMX_ERR_NONE;
+	}
+
+	AMX* amx_;
+	cell heap_;
+	cell stack_;
+	int error_ = AMX_ERR_NONE;
+};
 
 }
 
@@ -226,16 +310,13 @@ void callError(Script& script, int connection, const Result& result, const std::
 		return;
 	}
 	AMX* amx = script.amx;
-	std::string query = clip(result.query, PushedQuery);
-	cell first = 0;
-	cell ignored = 0;
-	amx::Push(amx, connection);
-	amx::PushString(amx, &first, nullptr, query.c_str(), 0, 0);
-	amx::PushString(amx, &ignored, nullptr, callback.c_str(), 0, 0);
-	amx::PushString(amx, &ignored, nullptr, result.message.c_str(), 0, 0);
-	amx::Push(amx, result.error);
-	amx::Exec(amx, &ignored, index);
-	amx::Release(amx, first);
+	PublicCall call(amx);
+	call.push(connection);
+	call.push(clip(result.query, std::min(PushedQuery, freeCells(amx) / 2)));
+	call.push(callback);
+	call.push(result.message);
+	call.push(result.error);
+	call.run(index, "OnQueryError");
 }
 
 bool captureCallback(AMX* amx, const cell* params, int name, int format, int first, Callback& callback, int& next, std::string& error) {
@@ -325,35 +406,26 @@ bool captureCallback(AMX* amx, const cell* params, int name, int format, int fir
 }
 
 void callPublic(Script& script, const Callback& callback, const std::string* lastText, const cell* lastValue) {
-	AMX* amx = script.amx;
-	cell release = -1;
-	cell address = 0;
+	PublicCall call(script.amx);
 	if (lastText != nullptr) {
-		amx::PushString(amx, &address, nullptr, lastText->c_str(), 0, 0);
-		release = address;
+		call.push(*lastText);
 	} else if (lastValue != nullptr) {
-		amx::Push(amx, *lastValue);
+		call.push(*lastValue);
 	}
 	for (auto argument = callback.arguments.rbegin(); argument != callback.arguments.rend(); ++argument) {
 		switch (argument->kind) {
 			case 's':
-				amx::PushString(amx, &address, nullptr, argument->text.c_str(), 0, 0);
-				release = release < 0 ? address : release;
+				call.push(argument->text);
 				break;
 			case 'a':
-				amx::PushArray(amx, &address, nullptr, argument->array.data(), int(argument->array.size()));
-				release = release < 0 ? address : release;
+				call.push(argument->array);
 				break;
 			default:
-				amx::Push(amx, argument->value);
+				call.push(argument->value);
 				break;
 		}
 	}
-	cell ignored = 0;
-	amx::Exec(amx, &ignored, callback.index);
-	if (release >= 0) {
-		amx::Release(amx, release);
-	}
+	call.run(callback.index, callback.name);
 }
 
 bool closeConnection(int id) {
