@@ -35,34 +35,37 @@ enum OrmError : cell {
 
 constexpr cell InvalidFieldType = -1;
 
-const char* const OptionKeys[] = {
-	"auto_reconnect",
-	"multi_statements",
-	"pool_size",
-	"server_port",
-	"ssl_enable",
-	"ssl_key_file",
-	"ssl_cert_file",
-	"ssl_ca_file",
-	"ssl_ca_path",
-	"ssl_cipher",
-	"ssl_verify",
-	"ssl_crl_file",
-	"ssl_crl_path",
-	"tls_version",
-	"ssl_fingerprint",
-	"charset",
-	"connect_timeout",
-	"read_timeout",
-	"write_timeout",
-	"slow_query",
-	"max_query_length",
-	"max_pending",
-	"max_queries_per_second",
-	"error_callback"
+struct Option {
+	const char* key;
+	char kind;
 };
 
-const char OptionKinds[] = "bbiibssssbbsssssiiiiiiib";
+constexpr Option Options[] = {
+	{ "auto_reconnect", 'b' },
+	{ "multi_statements", 'b' },
+	{ "pool_size", 'i' },
+	{ "server_port", 'i' },
+	{ "ssl_enable", 'b' },
+	{ "ssl_key_file", 's' },
+	{ "ssl_cert_file", 's' },
+	{ "ssl_ca_file", 's' },
+	{ "ssl_ca_path", 's' },
+	{ "ssl_cipher", 's' },
+	{ "ssl_verify", 'b' },
+	{ "ssl_crl_file", 's' },
+	{ "ssl_crl_path", 's' },
+	{ "tls_version", 's' },
+	{ "ssl_fingerprint", 's' },
+	{ "charset", 's' },
+	{ "connect_timeout", 'i' },
+	{ "read_timeout", 'i' },
+	{ "write_timeout", 'i' },
+	{ "slow_query", 'i' },
+	{ "max_query_length", 'i' },
+	{ "max_pending", 'i' },
+	{ "max_queries_per_second", 'i' },
+	{ "error_callback", 'b' }
+};
 
 cell optional(const cell* params, int index, cell fallback) {
 	return params[0] >= cell(index * sizeof(cell)) ? params[index] : fallback;
@@ -732,11 +735,12 @@ cell AMX_NATIVE_CALL n_mysql_set_option(AMX* amx, const cell* params) {
 	State& s = state();
 	auto found = s.options.find(int(params[1]));
 	cell type = params[2];
-	if (found == s.options.end() || type < 0 || type >= cell(sizeof OptionKinds - 1) || arguments(params) < 3) {
+	if (found == s.options.end() || type < 0 || size_t(type) >= std::size(Options) || arguments(params) < 3) {
 		return false;
 	}
+	const Option& option = Options[type];
 	std::string value;
-	if (OptionKinds[type] == 's') {
+	if (option.kind == 's') {
 		if (!readString(amx, params[3], value)) {
 			return false;
 		}
@@ -745,11 +749,11 @@ cell AMX_NATIVE_CALL n_mysql_set_option(AMX* amx, const cell* params) {
 		if (!readCell(amx, params[3], number)) {
 			return false;
 		}
-		value = OptionKinds[type] == 'b' ? (number != 0 ? "true" : "false") : std::to_string(number);
+		value = option.kind == 'b' ? (number != 0 ? "true" : "false") : std::to_string(number);
 	}
 	Settings changed = found->second;
 	std::string error;
-	if (!setSetting(changed, OptionKeys[type], value, error)) {
+	if (!setSetting(changed, option.key, value, error)) {
 		warn("mysql_set_option", error);
 		return false;
 	}
