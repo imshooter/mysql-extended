@@ -104,21 +104,18 @@ struct JsonCell {
 	~JsonCell();
 };
 
-constexpr uint32_t NullLength = UINT32_MAX;
-
 /**
  * @brief      The rows of one statement, copied out of the client library on the worker thread: the
- *             cells of every row one after the other in `data`, each ended by a zero byte, with its
- *             offset and length, or `NullLength` for NULL. `names` takes a lower case column name to
- *             its index. `latin1` tells that the text is in Windows-1252, which JSON is converted
- *             from and to.
+ *             cells of every row one after the other in `data`, each with a zero byte at its end, and
+ *             where each one ends in `ends`. A NULL takes no byte. `names` takes a lower case column
+ *             name to its index. `latin1` tells that the text is in Windows-1252, which JSON is
+ *             converted from and to.
  */
 struct ResultSet {
 	std::vector<Column> columns;
 	std::unordered_map<std::string, uint32_t> names;
 	uint32_t rows = 0;
-	std::vector<uint32_t> offsets;
-	std::vector<uint32_t> lengths;
+	std::vector<uint32_t> ends;
 	std::string data;
 	uint64_t affectedRows = 0;
 	uint64_t insertId = 0;
@@ -323,6 +320,7 @@ private:
 	bool failOpen(Worker& worker, Result& result);
 	void close(Worker& worker);
 	void fail(Worker& worker, Result& result);
+	void failMemory(Worker& worker, Job& job);
 	bool latin1() const;
 	MYSQL_STMT* prepared(Worker& worker, uint64_t key, const std::string& sql, size_t values, Result& result);
 	void dropStatement(Worker& worker, uint64_t key);

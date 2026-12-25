@@ -6,7 +6,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <cstring>
+#include <limits>
+#include <new>
 
 namespace mysqlcomponent {
 
@@ -16,6 +19,14 @@ constexpr auto PingAfter = std::chrono::seconds(30);
 constexpr auto RetryFirst = std::chrono::milliseconds(500);
 constexpr auto RetryLongest = std::chrono::milliseconds(5000);
 constexpr unsigned IdleTooLong = 4031;
+
+struct FreeResult {
+	void operator()(MYSQL_RES* res) const {
+		mysql_free_result(res);
+	}
+};
+
+using ResultPointer = std::unique_ptr<MYSQL_RES, FreeResult>;
 
 bool lostConnection(unsigned code) {
 	switch (code) {
@@ -49,7 +60,7 @@ void setSeconds(MYSQL* mysql, mysql_option option, unsigned seconds) {
 	}
 }
 
-void copySet(MYSQL_RES* res, ResultSet& set) {
+void copyColumns(MYSQL_RES* res, ResultSet& set) {
 	unsigned fields = mysql_num_fields(res);
 	MYSQL_FIELD* list = mysql_fetch_fields(res);
 	set.columns.resize(fields);
@@ -61,23 +72,31 @@ void copySet(MYSQL_RES* res, ResultSet& set) {
 		std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) { return char(std::tolower(c)); });
 		set.names.emplace(std::move(key), index);
 	}
-	uint64_t rows = mysql_num_rows(res);
-	set.rows = uint32_t(rows);
-	set.offsets.reserve(size_t(rows) * fields);
-	set.lengths.reserve(size_t(rows) * fields);
-	MYSQL_ROW row;
-	while ((row = mysql_fetch_row(res)) != nullptr) {
+}
+
+void appendText(ResultSet& set, unsigned column, const char* text, unsigned long length) {
+	set.data.append(text, length);
+	set.data.push_back('\0');
+}
+
+void endCell(ResultSet& set) {
+	if (set.data.size() > std::numeric_limits<uint32_t>::max()) {
+		throw std::bad_alloc();
+	}
+	set.ends.push_back(uint32_t(set.data.size()));
+}
+
+void copyRows(MYSQL_RES* res, ResultSet& set) {
+	unsigned fields = mysql_num_fields(res);
+	while (MYSQL_ROW row = mysql_fetch_row(res)) {
 		unsigned long* lengths = mysql_fetch_lengths(res);
 		for (unsigned index = 0; index != fields; ++index) {
-			set.offsets.push_back(uint32_t(set.data.size()));
-			if (row[index] == nullptr) {
-				set.lengths.push_back(NullLength);
-				continue;
+			if (row[index] != nullptr) {
+				appendText(set, index, row[index], lengths[index]);
 			}
-			set.lengths.push_back(uint32_t(lengths[index]));
-			set.data.append(row[index], lengths[index]);
-			set.data.push_back('\0');
+			endCell(set);
 		}
+		++set.rows;
 	}
 }
 
@@ -131,22 +150,26 @@ void bindRows(Rows& rows, uint32_t first, bool arrays, std::vector<std::vector<c
 	}
 }
 
-void copyStatementSet(MYSQL_STMT* statement, MYSQL_RES* meta, ResultSet& set) {
+const char* boundText(MYSQL_STMT* statement, MYSQL_BIND bind, unsigned column, std::vector<char>& whole) {
+	if (*bind.length < bind.buffer_length) {
+		return static_cast<const char*>(bind.buffer);
+	}
+	whole.resize(size_t(*bind.length) + 1);
+	bind.buffer = whole.data();
+	bind.buffer_length = (unsigned long)whole.size();
+	mysql_stmt_fetch_column(statement, &bind, column, 0);
+	return whole.data();
+}
+
+void copyStatementRows(MYSQL_STMT* statement, MYSQL_RES* meta, ResultSet& set) {
 	unsigned fields = mysql_num_fields(meta);
 	MYSQL_FIELD* list = mysql_fetch_fields(meta);
-	set.columns.resize(fields);
 	std::vector<MYSQL_BIND> binds(fields, MYSQL_BIND());
 	std::vector<std::vector<char>> buffers(fields);
 	std::vector<unsigned long> lengths(fields);
 	std::vector<my_bool> nulls(fields);
 	std::vector<my_bool> errors(fields);
 	for (unsigned index = 0; index != fields; ++index) {
-		Column& column = set.columns[index];
-		column.name.assign(list[index].name, list[index].name_length);
-		column.type = uint32_t(list[index].type);
-		std::string key = column.name;
-		std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-		set.names.emplace(std::move(key), index);
 		buffers[index].resize(std::max<size_t>(list[index].max_length, 64) + 1);
 		MYSQL_BIND& bind = binds[index];
 		bind.buffer_type = MYSQL_TYPE_STRING;
@@ -157,9 +180,7 @@ void copyStatementSet(MYSQL_STMT* statement, MYSQL_RES* meta, ResultSet& set) {
 		bind.error = &errors[index];
 	}
 	mysql_stmt_bind_result(statement, binds.data());
-	uint64_t total = mysql_stmt_num_rows(statement);
-	set.offsets.reserve(size_t(total) * fields);
-	set.lengths.reserve(size_t(total) * fields);
+	set.ends.reserve(size_t(mysql_stmt_num_rows(statement)) * fields);
 	std::vector<char> whole;
 	for (;;) {
 		int status = mysql_stmt_fetch(statement);
@@ -167,23 +188,10 @@ void copyStatementSet(MYSQL_STMT* statement, MYSQL_RES* meta, ResultSet& set) {
 			break;
 		}
 		for (unsigned index = 0; index != fields; ++index) {
-			set.offsets.push_back(uint32_t(set.data.size()));
-			if (nulls[index]) {
-				set.lengths.push_back(NullLength);
-				continue;
+			if (nulls[index] == 0) {
+				appendText(set, index, boundText(statement, binds[index], index, whole), lengths[index]);
 			}
-			set.lengths.push_back(uint32_t(lengths[index]));
-			if (lengths[index] < buffers[index].size()) {
-				set.data.append(buffers[index].data(), lengths[index]);
-			} else {
-				whole.resize(size_t(lengths[index]) + 1);
-				MYSQL_BIND one = binds[index];
-				one.buffer = whole.data();
-				one.buffer_length = (unsigned long)whole.size();
-				mysql_stmt_fetch_column(statement, &one, index, 0);
-				set.data.append(whole.data(), lengths[index]);
-			}
-			set.data.push_back('\0');
+			endCell(set);
 		}
 		++set.rows;
 	}
@@ -378,7 +386,11 @@ void Connection::work(Worker& worker) {
 			queue.pop_front();
 			++running_;
 		}
-		execute(worker, *job);
+		try {
+			execute(worker, *job);
+		} catch (const std::bad_alloc&) {
+			failMemory(worker, *job);
+		}
 		{
 			std::lock_guard<std::mutex> lock(mutex_);
 			--running_;
@@ -445,6 +457,14 @@ void Connection::execute(Worker& worker, Job& job) {
 			break;
 	}
 	worker.lastUsed = Clock::now();
+	job.ended = worker.lastUsed;
+}
+
+void Connection::failMemory(Worker& worker, Job& job) {
+	close(worker);
+	job.result->sets.clear();
+	job.result->error = CR_OUT_OF_MEMORY;
+	job.result->message = "the result does not fit in the memory of the server";
 	job.ended = Clock::now();
 }
 
@@ -455,7 +475,7 @@ bool Connection::runText(Worker& worker, const std::string& query, Result& resul
 		return false;
 	}
 	for (;;) {
-		MYSQL_RES* rows = mysql_store_result(worker.mysql);
+		ResultPointer rows(mysql_use_result(worker.mysql));
 		if (rows == nullptr && mysql_field_count(worker.mysql) != 0) {
 			fail(worker, result);
 			break;
@@ -463,10 +483,16 @@ bool Connection::runText(Worker& worker, const std::string& query, Result& resul
 		ResultSet& set = result.sets.emplace_back();
 		set.latin1 = text;
 		if (rows != nullptr) {
-			copySet(rows, set);
-			mysql_free_result(rows);
+			copyColumns(rows.get(), set);
+			copyRows(rows.get(), set);
+			rows.reset();
+			if (mysql_errno(worker.mysql) != 0) {
+				result.sets.pop_back();
+				fail(worker, result);
+				break;
+			}
 		}
-		set.affectedRows = mysql_affected_rows(worker.mysql);
+		set.affectedRows = set.columns.empty() ? mysql_affected_rows(worker.mysql) : set.rows;
 		set.insertId = mysql_insert_id(worker.mysql);
 		set.warnings = mysql_warning_count(worker.mysql);
 		int next = mysql_next_result(worker.mysql);
@@ -738,17 +764,16 @@ bool Connection::fetchSets(Worker& worker, MYSQL_STMT* statement, Result& result
 	for (;;) {
 		ResultSet& set = result.sets.emplace_back();
 		set.latin1 = latin1();
-		MYSQL_RES* meta = mysql_stmt_result_metadata(statement);
+		ResultPointer meta(mysql_stmt_result_metadata(statement));
 		if (meta != nullptr) {
 			my_bool update = 1;
 			mysql_stmt_attr_set(statement, STMT_ATTR_UPDATE_MAX_LENGTH, &update);
 			if (mysql_stmt_store_result(statement) != 0) {
-				mysql_free_result(meta);
 				failStatement(worker, statement, result);
 				return false;
 			}
-			copyStatementSet(statement, meta, set);
-			mysql_free_result(meta);
+			copyColumns(meta.get(), set);
+			copyStatementRows(statement, meta.get(), set);
 		}
 		set.affectedRows = mysql_stmt_affected_rows(statement);
 		set.insertId = mysql_stmt_insert_id(statement);

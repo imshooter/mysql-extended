@@ -128,8 +128,10 @@ bool ResultSet::cell(uint32_t row, uint32_t column, const char*& text, uint32_t&
 		return false;
 	}
 	size_t index = size_t(row) * columns.size() + column;
-	length = lengths[index];
-	text = length == NullLength ? nullptr : data.data() + offsets[index];
+	uint32_t start = index == 0 ? 0 : ends[index - 1];
+	bool null = ends[index] == start;
+	length = null ? 0 : ends[index] - start - 1;
+	text = null ? nullptr : data.data() + start;
 	return true;
 }
 
