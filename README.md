@@ -1,6 +1,6 @@
 # MySQL
 
-[![release](https://img.shields.io/github/v/release/imshooter/omp-mysql)](https://github.com/imshooter/omp-mysql/releases/latest) [![Build](https://img.shields.io/github/actions/workflow/status/imshooter/omp-mysql/main.yml?branch=main&label=Build&logo=github)](https://github.com/imshooter/omp-mysql/actions/workflows/main.yml)
+[![release](https://img.shields.io/github/v/release/imshooter/mysql-extended)](https://github.com/imshooter/mysql-extended/releases/latest) [![Build](https://img.shields.io/github/actions/workflow/status/imshooter/mysql-extended/main.yml?branch=main&label=Build&logo=github)](https://github.com/imshooter/mysql-extended/actions/workflows/main.yml)
 
 > [!NOTE]
 > MySQL is experimental and already runs in production. Its natives may still change from one version to the next. It was made with Claude Opus 5.5, a model by [Anthropic](https://www.anthropic.com).
@@ -24,7 +24,7 @@ A MySQL and MariaDB plugin for open.mp and SA-MP. Its natives keep the names SA-
 
 ## Installation
 
-1. Download the latest release from [Releases](https://github.com/imshooter/omp-mysql/releases), the zip for your server and system: `omp-windows-x86` or `omp-linux-x86` for open.mp, `samp-windows-x86` or `samp-linux-x86` for SA-MP. The binary is the same in all of them.
+1. Download the latest release from [Releases](https://github.com/imshooter/mysql-extended/releases), the zip for your server and system: `omp-windows-x86` or `omp-linux-x86` for open.mp, `samp-windows-x86` or `samp-linux-x86` for SA-MP. The binary is the same in all of them.
 2. On open.mp, place `mysql.dll` or `mysql.so` in the `components` folder. On SA-MP, place it in `plugins` and add it to the `plugins` line of `server.cfg`.
 3. Place `mysql.inc` in the include folder of the compiler, `qawno/include` or `pawno/include`, and include it with `#include <mysql>`.
 
@@ -36,6 +36,7 @@ Scripts that use the usual natives compile and run with `#include <mysql>`. What
 
 - `POOL_SIZE` is `4` by default, and connections of the pool open when they first have work.
 - `%f` writes a float with as many digits as it needs, and `%.4f` with four decimals.
+- `cache_delete` of the active cache makes the one before it active again, as the answer of the public that runs.
 - `ERROR_CALLBACK`, an option of the connection or `error_callback` in `mysql.ini`, also calls the public of a failed query, after `OnQueryError`, with `mysql_errno` and `cache_get_errno` giving its error.
 - `mysql_tquery_file` and `mysql_query_file` split the file at semicolons outside quotes and comments, or at what a `DELIMITER` line sets, and stop at the first query that fails.
 
@@ -152,7 +153,7 @@ Measured on one computer against MariaDB 10.4 on the same machine, open.mp 1.6.7
 
 ## Documentation
 
-The [wiki](https://github.com/imshooter/omp-mysql/wiki) has a page for every native, the settings and guides to queries, results, JSON cells, prepared statements, passwords and TLS.
+The [wiki](https://github.com/imshooter/mysql-extended/wiki) has a page for every native, the settings and guides to queries, results, JSON cells, prepared statements, passwords and TLS.
 
 ## Tests
 
