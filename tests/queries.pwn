@@ -36,6 +36,7 @@ static const gTests[][MAX_TEST_NAME] = {
     "FormatsHugeFloats",
     "PadsAndCutsText",
     "RefusesBadQueries",
+    "KeepsQueriesWithoutValues",
     "SendsWithoutCallback",
     "ChangesCharset",
     "ReadsStatus",
