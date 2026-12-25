@@ -239,9 +239,8 @@ cell runSync(AMX* amx, Connection& connection, std::unique_ptr<Job> job, bool us
 	if (!useCache) {
 		return 0;
 	}
-	int id = script->nextCache++;
-	script->caches[id] = job->result;
-	setActive(*script, job->result, id);
+	int id = saveCache(*script, job->result);
+	script->readings.back().activate(id, job->result);
 	return id;
 }
 
@@ -1213,35 +1212,18 @@ cell AMX_NATIVE_CALL n_cache_save(AMX* amx, const cell* params) {
 	if (script == nullptr) {
 		return 0;
 	}
-	std::shared_ptr<Result> active = script->active.empty() ? script->current : script->active.back();
-	if (!active) {
-		return 0;
-	}
-	int id = script->nextCache++;
-	script->caches[id] = std::move(active);
-	return id;
+	const std::shared_ptr<Result>& active = script->readings.back().active();
+	return active == nullptr ? 0 : saveCache(*script, active);
 }
 
 cell AMX_NATIVE_CALL n_cache_delete(AMX* amx, const cell* params) {
 	Script* script = scriptOf(amx);
-	if (script == nullptr) {
+	if (script == nullptr || script->caches.erase(int(params[1])) == 0) {
 		return false;
 	}
-	auto found = script->caches.find(int(params[1]));
-	if (found == script->caches.end()) {
-		return false;
+	for (Reading& reading : script->readings) {
+		reading.forget(int(params[1]));
 	}
-	if (script->currentCache == found->first) {
-		script->current.reset();
-		script->currentCache = 0;
-	}
-	for (size_t index = 0; index != script->active.size(); ++index) {
-		if (script->activeCaches[index] == found->first) {
-			script->active[index].reset();
-			script->activeCaches[index] = 0;
-		}
-	}
-	script->caches.erase(found);
 	return true;
 }
 
@@ -1254,7 +1236,7 @@ cell AMX_NATIVE_CALL n_cache_set_active(AMX* amx, const cell* params) {
 	if (found == script->caches.end()) {
 		return false;
 	}
-	setActive(*script, found->second, found->first);
+	script->readings.back().activate(found->first, found->second);
 	return true;
 }
 
@@ -1263,7 +1245,7 @@ cell AMX_NATIVE_CALL n_cache_unset_active(AMX* amx, const cell* params) {
 	if (script == nullptr) {
 		return false;
 	}
-	setActive(*script, nullptr, 0);
+	script->readings.back() = Reading();
 	return true;
 }
 

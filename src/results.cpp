@@ -116,6 +116,16 @@ JsonCell::~JsonCell() {
 	}
 }
 
+void Reading::activate(int cache, const std::shared_ptr<Result>& result) {
+	forget(cache);
+	caches.emplace_back(cache, result);
+}
+
+void Reading::forget(int cache) {
+	auto gone = std::remove_if(caches.begin(), caches.end(), [cache](const auto& saved) { return saved.first == cache; });
+	caches.erase(gone, caches.end());
+}
+
 int ResultSet::find(std::string_view name) const {
 	std::string key(name);
 	std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) { return char(std::tolower(c)); });

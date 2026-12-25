@@ -30,6 +30,7 @@ static const gTests[][MAX_TEST_NAME] = {
     "ReadsLatin1JSON",
     "SavesCaches",
     "UsesSavedCaches",
+    "ReturnsToTheCacheBefore",
     "QueryKeepsItsCache",
     "RunsInsideCallbacks",
     "FormatsIntoArrays",
@@ -708,16 +709,31 @@ test UsesSavedCaches() {
     ASSERT(cache_set_active(other));
     ASSERT_EQ(CellInt(0, "other"), 1);
     ASSERT(cache_delete(other));
+    ASSERT_EQ(CellInt(0, "answer"), 42);
+    ASSERT(cache_unset_active());
     ASSERT_FALSE(cache_is_any_active());
     ASSERT_EQ(cache_num_rows(), 0);
     ASSERT(cache_set_active(gSaved));
     ASSERT(cache_is_any_active());
-    ASSERT(cache_unset_active());
-    ASSERT_FALSE(cache_is_any_active());
     ASSERT(cache_delete(gSaved));
+    ASSERT_FALSE(cache_is_any_active());
     ASSERT_FALSE(cache_is_valid(gSaved));
     ASSERT_FALSE(cache_set_active(gSaved));
     ASSERT_FALSE(cache_delete(gSaved));
+}
+
+test ReturnsToTheCacheBefore() {
+    new const
+        Cache:first = mysql_query(gDatabase, "SELECT 1 AS first"),
+        Cache:second = mysql_query(gDatabase, "SELECT 2 AS second"),
+        Cache:third = mysql_query(gDatabase, "SELECT 3 AS third")
+    ;
+
+    ASSERT(cache_delete(second));
+    ASSERT_EQ(CellInt(0, "third"), 3);
+    ASSERT(cache_delete(third));
+    ASSERT_EQ(CellInt(0, "first"), 1);
+    ASSERT(cache_delete(first));
 }
 
 test QueryKeepsItsCache() {
@@ -747,6 +763,7 @@ public OnRunInside(context) {
 
     ASSERT_EQ(CellInt(0, "five"), 5);
     cache_delete(inside);
+    ASSERT_EQ(CellInt(0, "outside"), 1);
     Test_Done();
 
     return 1;

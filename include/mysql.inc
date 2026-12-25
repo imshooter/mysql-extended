@@ -874,7 +874,8 @@ native cache_get_row(row_idx, const format[], {Float, _}:...);
 native Cache:cache_save();
 
 /**
- * @brief      Free a saved cache. When it is active, no cache is active after it.
+ * @brief      Free a saved cache. When it is active, the one active before it is active again, as the
+ *             answer of the public that runs.
  *
  * @param      cache_id  The cache.
  *
@@ -2271,7 +2272,8 @@ native Cache_GetRow(row_idx, const format[], {Float, _}:...) = cache_get_row;
 native Cache:Cache_Save() = cache_save;
 
 /**
- * @brief      Free a saved cache. When it is active, no cache is active after it.
+ * @brief      Free a saved cache. When it is active, the one active before it is active again, as the
+ *             answer of the public that runs.
  *
  * @param      cache_id  The cache.
  *

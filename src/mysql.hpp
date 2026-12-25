@@ -12,6 +12,7 @@
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "amx.hpp"
@@ -434,17 +435,27 @@ struct Orm {
 };
 
 /**
- * @brief      What the component keeps for a script: the cache each running public reads and the
- *             active cache outside publics, each with the id it was saved as or `0`, the saved caches,
- *             and the queries, statements, batches, transactions and ORMs it made.
+ * @brief      What a public reads: the answer it was called with, and over it the saved caches made
+ *             active since, the last one on top.
+ */
+struct Reading {
+	std::shared_ptr<Result> answer;
+	std::vector<std::pair<int, std::shared_ptr<Result>>> caches;
+
+	const std::shared_ptr<Result>& active() const { return caches.empty() ? answer : caches.back().second; }
+	void activate(int cache, const std::shared_ptr<Result>& result);
+	void forget(int cache);
+};
+
+/**
+ * @brief      What the component keeps for a script: what it reads outside publics and in each one
+ *             that runs, the saved caches, and the queries, statements, batches, transactions and ORMs
+ *             it made.
  */
 struct Script {
 	AMX* amx = nullptr;
 	uint64_t serial = 0;
-	std::vector<std::shared_ptr<Result>> active;
-	std::vector<int> activeCaches;
-	std::shared_ptr<Result> current;
-	int currentCache = 0;
+	std::vector<Reading> readings = std::vector<Reading>(1);
 	std::unordered_map<int, std::shared_ptr<Result>> caches;
 	std::unordered_map<int, Builder> builders;
 	std::unordered_map<int, PreparedStatement> statements;
@@ -551,7 +562,7 @@ bool findPublic(AMX* amx, const char* name, int& index);
 Connection* connectionOf(cell handle);
 Result* currentResult(AMX* amx);
 ResultSet* currentSet(AMX* amx);
-void setActive(Script& script, std::shared_ptr<Result> result, int cache);
+int saveCache(Script& script, const std::shared_ptr<Result>& result);
 void log(int level, const char* format, ...);
 void report(Connection& connection, Job& job);
 void reportRefusal(Connection& connection, const std::string& reason);

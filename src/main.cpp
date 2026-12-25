@@ -181,10 +181,7 @@ Connection* connectionOf(cell handle) {
 
 Result* currentResult(AMX* amx) {
 	Script* script = scriptOf(amx);
-	if (script == nullptr) {
-		return nullptr;
-	}
-	return script->active.empty() ? script->current.get() : script->active.back().get();
+	return script == nullptr ? nullptr : script->readings.back().active().get();
 }
 
 ResultSet* currentSet(AMX* amx) {
@@ -195,14 +192,10 @@ ResultSet* currentSet(AMX* amx) {
 	return &result->sets[result->set];
 }
 
-void setActive(Script& script, std::shared_ptr<Result> result, int cache) {
-	if (script.active.empty()) {
-		script.current = std::move(result);
-		script.currentCache = cache;
-	} else {
-		script.active.back() = std::move(result);
-		script.activeCaches.back() = cache;
-	}
+int saveCache(Script& script, const std::shared_ptr<Result>& result) {
+	int id = script.nextCache++;
+	script.caches.emplace(id, result);
+	return id;
 }
 
 void log(int level, const char* format, ...) {
@@ -500,13 +493,11 @@ void dispatch(std::vector<std::unique_ptr<Job>>& jobs) {
 		if (job->callback.empty()) {
 			continue;
 		}
-		script->active.push_back(job->result);
-		script->activeCaches.push_back(0);
+		script->readings.push_back({ job->result, {} });
 		callPublic(*script, job->callback, nullptr, nullptr);
 		script = scriptOf(job->amx);
-		if (script != nullptr && !script->active.empty()) {
-			script->active.pop_back();
-			script->activeCaches.pop_back();
+		if (script != nullptr && script->readings.size() > 1) {
+			script->readings.pop_back();
 		}
 	}
 }
