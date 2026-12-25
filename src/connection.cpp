@@ -15,6 +15,7 @@ namespace mysqlcomponent {
 
 namespace {
 
+constexpr auto LookAfter = std::chrono::milliseconds(10);
 constexpr auto PingAfter = std::chrono::seconds(30);
 constexpr auto RetryFirst = std::chrono::milliseconds(500);
 constexpr auto RetryLongest = std::chrono::milliseconds(5000);
@@ -553,8 +554,9 @@ void Connection::runSteps(Worker& worker, Job& job, Result& result) {
 bool Connection::ensure(Worker& worker, Result& result) {
 	Clock::time_point now = Clock::now();
 	if (worker.connected) {
-		bool fresh = now - worker.lastUsed < PingAfter && quiet(worker.mysql);
-		if (fresh || mysql_ping(worker.mysql) == 0) {
+		auto idle = now - worker.lastUsed;
+		bool alive = idle < LookAfter || (idle < PingAfter && quiet(worker.mysql));
+		if (alive || mysql_ping(worker.mysql) == 0) {
 			return true;
 		}
 		close(worker);
