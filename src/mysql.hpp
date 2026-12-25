@@ -450,13 +450,14 @@ struct Reading {
 /**
  * @brief      What the component keeps for a script: what it reads outside publics and in each one
  *             that runs, the saved caches, and the queries, statements, batches, transactions and ORMs
- *             it made.
+ *             it made. `manyCaches` is how many saved caches the log tells next.
  */
 struct Script {
 	AMX* amx = nullptr;
 	uint64_t serial = 0;
 	std::vector<Reading> readings = std::vector<Reading>(1);
 	std::unordered_map<int, std::shared_ptr<Result>> caches;
+	size_t manyCaches = 1000;
 	std::unordered_map<int, Builder> builders;
 	std::unordered_map<int, PreparedStatement> statements;
 	std::unordered_map<int, Batch> batches;

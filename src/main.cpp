@@ -195,6 +195,10 @@ ResultSet* currentSet(AMX* amx) {
 int saveCache(Script& script, const std::shared_ptr<Result>& result) {
 	int id = script.nextCache++;
 	script.caches.emplace(id, result);
+	if (script.caches.size() == script.manyCaches) {
+		log(LogWarning, "[MySQL] A script holds %d saved caches, the last one of \"%s\". Each keeps its rows in memory until cache_delete.", int(script.manyCaches), clip(result->query, LoggedQuery).c_str());
+		script.manyCaches *= 2;
+	}
 	return id;
 }
 
