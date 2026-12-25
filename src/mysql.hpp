@@ -358,6 +358,18 @@ private:
 };
 
 /**
+ * @brief      Whether a connection waiting for work has nothing to read, neither an error of the
+ *             server nor the end of the connection. It takes no trip to the server.
+ */
+bool quiet(MYSQL* mysql);
+
+/**
+ * @brief      Have the system knock on an idle connection each minute, so no firewall forgets it and
+ *             a dead one is known in a minute and a half.
+ */
+void keepAlive(MYSQL* mysql);
+
+/**
  * @brief      A query a script builds a piece at a time before sending it.
  */
 struct Builder {

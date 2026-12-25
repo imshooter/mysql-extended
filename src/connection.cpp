@@ -15,9 +15,25 @@ namespace {
 constexpr auto PingAfter = std::chrono::seconds(30);
 constexpr auto RetryFirst = std::chrono::milliseconds(500);
 constexpr auto RetryLongest = std::chrono::milliseconds(5000);
+constexpr unsigned IdleTooLong = 4031;
 
 bool lostConnection(unsigned code) {
-	return code == CR_SERVER_GONE_ERROR || code == CR_SERVER_LOST || code == CR_CONNECTION_ERROR || code == CR_CONN_HOST_ERROR || code == CR_SERVER_LOST_EXTENDED || code == ER_CONNECTION_KILLED || code == ER_SERVER_SHUTDOWN;
+	switch (code) {
+		case CR_SERVER_GONE_ERROR:
+		case CR_SERVER_LOST:
+		case CR_SERVER_LOST_EXTENDED:
+		case CR_CONNECTION_ERROR:
+		case CR_CONN_HOST_ERROR:
+		case CR_COMMANDS_OUT_OF_SYNC:
+		case CR_MALFORMED_PACKET:
+		case ER_CONNECTION_KILLED:
+		case ER_SERVER_SHUTDOWN:
+		case ER_NET_PACKET_TOO_LARGE:
+		case IdleTooLong:
+			return true;
+		default:
+			return false;
+	}
 }
 
 void setText(MYSQL* mysql, mysql_option option, const std::string& value) {
@@ -491,7 +507,8 @@ void Connection::runSteps(Worker& worker, Job& job, Result& result) {
 bool Connection::ensure(Worker& worker, Result& result) {
 	Clock::time_point now = Clock::now();
 	if (worker.connected) {
-		if (now - worker.lastUsed < PingAfter || mysql_ping(worker.mysql) == 0) {
+		bool fresh = now - worker.lastUsed < PingAfter && quiet(worker.mysql);
+		if (fresh || mysql_ping(worker.mysql) == 0) {
 			return true;
 		}
 		close(worker);
@@ -555,6 +572,7 @@ bool Connection::open(Worker& worker, Result& result) {
 		mariadb_get_infov(mysql, MARIADB_CONNECTION_TLS_VERSION, &version);
 		result.tls = std::string(version != nullptr ? version : "TLS") + " " + (*cipher != '\0' ? cipher : "with an unnamed cipher");
 	}
+	keepAlive(mysql);
 	worker.connected = true;
 	worker.failures = 0;
 	worker.lastUsed = Clock::now();

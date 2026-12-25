@@ -117,6 +117,7 @@ add_library(mysql SHARED
 	src/natives.cpp
 	src/passwords.cpp
 	src/results.cpp
+	src/socket.cpp
 	external/yyjson/yyjson.c
 )
 if(WIN32)

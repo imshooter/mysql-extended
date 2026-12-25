@@ -5,6 +5,7 @@
 static const gTests[][MAX_TEST_NAME] = {
     "Connects",
     "GivesDuplicatesOneHandle",
+    "ReopensALostConnection",
     "ReadsCells",
     "ReadsByIndex",
     "TruncatesStrings",
@@ -129,6 +130,25 @@ test GivesDuplicatesOneHandle() {
     ;
 
     ASSERT_NE(other, gDatabase);
+    ASSERT(mysql_close(other));
+}
+
+test ReopensALostConnection() {
+    new const
+        MySQL:other = Test_Connect()
+    ;
+
+    ASSERT(mysql_query(other, "SELECT CONNECTION_ID() AS id"));
+
+    new const
+        id = CellInt(0, "id")
+    ;
+
+    mysql_query_format(gDatabase, "KILL %i", false, id);
+    mysql_query(gDatabase, "SELECT SLEEP(0.2)", false);
+    ASSERT(mysql_query(other, "SELECT CONNECTION_ID() AS id"));
+    ASSERT_NE(CellInt(0, "id"), id);
+    ASSERT_EQ(mysql_errno(other), 0);
     ASSERT(mysql_close(other));
 }
 
