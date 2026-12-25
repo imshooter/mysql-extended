@@ -699,7 +699,7 @@ cell AMX_NATIVE_CALL n_mysql_connect_file(AMX* amx, const cell* params) {
 }
 
 cell AMX_NATIVE_CALL n_mysql_close(AMX* amx, const cell* params) {
-	return closeConnection(int(params[1]));
+	return leaveConnection(amx, int(params[1]));
 }
 
 cell AMX_NATIVE_CALL n_mysql_unprocessed_queries(AMX* amx, const cell* params) {

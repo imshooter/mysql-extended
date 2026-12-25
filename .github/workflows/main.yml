@@ -204,14 +204,19 @@ jobs:
           pawncc=$(find pawnc -name pawncc -type f | head -1)
           includes=$(dirname "$(find omp -name open.mp.inc | head -1)")
           export LD_LIBRARY_PATH="$(dirname "$(find pawnc -name 'libpawnc.so' | head -1)")"
-          mkdir -p "$server/gamemodes" "$server/scriptfiles"
+          mkdir -p "$server/gamemodes" "$server/filterscripts" "$server/scriptfiles"
           cp dist/components/mysql.so "$server/components/"
           chmod +x "$server/omp-server"
           failed=0
 
-          for name in queries statements passwords settings orm transactions; do
-            printf '#define TEST_HOST "mariadb"\n#include "tests/%s.pwn"\n' "$name" > "ci-$name.pwn"
-            "$pawncc" "ci-$name.pwn" -itests -iinclude "-i$includes" '-;+' '-(+' -d2 "-o$server/gamemodes/$name.amx"
+          build_script() {
+            printf '#define TEST_HOST "mariadb"\n#include "tests/%s.pwn"\n' "$1" > "ci-$1.pwn"
+            "$pawncc" "ci-$1.pwn" -itests -iinclude "-i$includes" '-;+' '-(+' -d2 "-o$server/$2/$1.amx"
+          }
+          build_script shared-side filterscripts
+
+          for name in queries statements passwords settings orm transactions shared; do
+            build_script "$name" gamemodes
             cat > "$server/config.json" <<EOF
           {
               "announce": false,

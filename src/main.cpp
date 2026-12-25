@@ -60,6 +60,11 @@ const char* runTimeError(int error) {
 	}
 }
 
+bool owns(AMX* amx, size_t slot) {
+	const std::vector<AMX*>& owners = state().owners[slot];
+	return std::find(owners.begin(), owners.end(), amx) != owners.end();
+}
+
 size_t freeCells(AMX* amx) {
 	return size_t(std::max<cell>(amx->stk - amx->hea, 0)) / sizeof(cell);
 }
@@ -232,6 +237,9 @@ int openConnection(AMX* amx, Settings settings) {
 				if (s.duplicateWarning) {
 					log(LogWarning, "[MySQL] A connection to %s:%u as %s, database %s, is open already, so its handle %d is given again.", settings.host.c_str(), settings.port, settings.user.c_str(), settings.database.c_str(), int(slot) + 1);
 				}
+				if (!owns(amx, slot)) {
+					s.owners[slot].push_back(amx);
+				}
 				return int(slot) + 1;
 			}
 		}
@@ -262,7 +270,7 @@ int openConnection(AMX* amx, Settings settings) {
 		log(LogError, "[MySQL] Cannot connect to %s:%u as %s: error %d, %s. Queries will try again.", used.host.c_str(), used.port, used.user.c_str(), result.error, result.message.c_str());
 	}
 	s.connections[slot] = std::move(connection);
-	s.owners[slot] = amx;
+	s.owners[slot] = { amx };
 	return id;
 }
 
@@ -434,7 +442,7 @@ bool closeConnection(int id) {
 		return false;
 	}
 	std::unique_ptr<Connection> connection = std::move(s.connections[size_t(id) - 1]);
-	s.owners[size_t(id) - 1] = nullptr;
+	s.owners[size_t(id) - 1].clear();
 	connection->stop();
 	std::vector<std::unique_ptr<Job>> jobs;
 	connection->collect(jobs);
@@ -447,6 +455,17 @@ bool closeConnection(int id) {
 		report(*connection, *job);
 	}
 	return true;
+}
+
+bool leaveConnection(AMX* amx, int id) {
+	if (connectionOf(id) != nullptr && owns(amx, size_t(id) - 1)) {
+		std::vector<AMX*>& owners = state().owners[size_t(id) - 1];
+		owners.erase(std::find(owners.begin(), owners.end(), amx));
+		if (!owners.empty()) {
+			return true;
+		}
+	}
+	return closeConnection(id);
 }
 
 void dispatch(std::vector<std::unique_ptr<Job>>& jobs) {
@@ -495,8 +514,8 @@ void dispatch(std::vector<std::unique_ptr<Job>>& jobs) {
 void forgetScript(AMX* amx) {
 	State& s = state();
 	for (size_t slot = 0; slot != s.connections.size(); ++slot) {
-		if (s.owners[slot] == amx && s.connections[slot]) {
-			closeConnection(int(slot) + 1);
+		if (owns(amx, slot)) {
+			leaveConnection(amx, int(slot) + 1);
 		}
 	}
 	auto script = s.scripts.find(amx);

@@ -211,9 +211,11 @@ native MySQL:mysql_connect_file(const file_name[] = "mysql.ini");
 /**
  * @brief      Close a handle after the queries it is running.
  *
+ * It stays open while another script that connected with the same settings has it.
+ *
  * @param      handle  The handle.
  *
- * @return     - `true` it was closed
+ * @return     - `true` it was closed, or left to the other scripts
  *             - `false` it does not exist
  */
 native bool:mysql_close(MySQL:handle = MYSQL_DEFAULT_HANDLE);
@@ -1688,9 +1690,11 @@ native MySQL:MySQL_ConnectFile(const file_name[] = "mysql.ini") = mysql_connect_
 /**
  * @brief      Close a handle after the queries it is running.
  *
+ * It stays open while another script that connected with the same settings has it.
+ *
  * @param      handle  The handle.
  *
- * @return     - `true` it was closed
+ * @return     - `true` it was closed, or left to the other scripts
  *             - `false` it does not exist
  */
 native bool:MySQL_Close(MySQL:handle = MYSQL_DEFAULT_HANDLE) = mysql_close;

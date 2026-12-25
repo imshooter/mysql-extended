@@ -506,7 +506,7 @@ struct State {
 	IPawnComponent* pawn = nullptr;
 	void (*logprintf)(const char* format, ...) = nullptr;
 	std::vector<std::unique_ptr<Connection>> connections;
-	std::vector<AMX*> owners;
+	std::vector<std::vector<AMX*>> owners;
 	std::unordered_map<AMX*, Script> scripts;
 	AMX* lastAmx = nullptr;
 	Script* lastScript = nullptr;
@@ -546,6 +546,7 @@ void applyOrm(Script& script, Job& job);
 
 int openConnection(AMX* amx, Settings settings);
 bool closeConnection(int id);
+bool leaveConnection(AMX* amx, int id);
 void dispatch(std::vector<std::unique_ptr<Job>>& jobs);
 void dispatchPasswords(std::vector<std::unique_ptr<PasswordJob>>& jobs);
 void closeAll();
