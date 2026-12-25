@@ -368,6 +368,9 @@ void appendJson(std::string& output, std::string_view text) {
 			case '\f':
 				output.append("\\f");
 				break;
+			case '\'':
+				output.append("\\u0027");
+				break;
 			default:
 				if ((unsigned char)character < 0x20) {
 					output.append("\\u00");

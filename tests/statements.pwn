@@ -279,11 +279,11 @@ test WritesJSON() {
     ;
 
     new const
-        written[] = "\"a\\\"b\\\\c\\n\\t\"",
-        said[] = "he said \"hi\" \\ bye"
+        written[] = "\"a\\\"b\\\\c\\n\\t\\u0027\"",
+        said[] = "he said \"it's me\" \\ bye"
     ;
 
-    MySQL_Format(gDatabase, text, sizeof (text), "%j", "a\"b\\c\n\t");
+    MySQL_Format(gDatabase, text, sizeof (text), "%j", "a\"b\\c\n\t'");
     ASSERT_SAME(text, written);
 
     new const
