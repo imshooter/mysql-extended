@@ -281,7 +281,7 @@ bool readFile(AMX* amx, cell address, std::vector<std::string>& queries, const c
 		return false;
 	}
 	std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-	if (!splitQueries(text, queries)) {
+	if (!splitQueries(withoutMark(text), queries)) {
 		warn(native, "scriptfiles/" + name + " ends inside a quote or a comment");
 		return false;
 	}

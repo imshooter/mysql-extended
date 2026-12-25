@@ -43,6 +43,7 @@ static const gTests[][MAX_TEST_NAME] = {
     "TimesQueries",
     "RunsFiles",
     "RunsFilesLater",
+    "RunsFilesOfOtherTools",
     "CloseRunsWhatWaits",
     "CountsQueries"
 };
@@ -916,6 +917,30 @@ public OnFileRan(context) {
     Test_Done();
 
     return 1;
+}
+
+test RunsFilesOfOtherTools() {
+    new const
+        text[] = "\xEF;\xBB;\xBF;-- the mark of UTF-8 comes first\nDROP PROCEDURE IF EXISTS mysql_files_test;\nDELIMITER $$\nCREATE PROCEDURE mysql_files_test()\nBEGIN\n    SELECT 1;\n    SELECT 2;\nEND$$\ndelimiter ;\n/*!40101 SELECT 3 AS three */;\nDROP PROCEDURE mysql_files_test;\n/* the end */\n",
+        File:file = fopen("mysql_test.sql", io_write)
+    ;
+
+    for (new i; text[i] != EOS; ++i) {
+        fputchar(file, text[i], false);
+    }
+
+    fclose(file);
+
+    new const
+        Cache:ran = mysql_query_file(gDatabase, "mysql_test.sql", true)
+    ;
+
+    ASSERT_NE(ran, MYSQL_INVALID_CACHE);
+    ASSERT_EQ(cache_num_results(), 4);
+    ASSERT(cache_set_result(2));
+    ASSERT_EQ(CellInt(0, "three"), 3);
+    cache_delete(ran);
+    fremove("mysql_test.sql");
 }
 
 test CloseRunsWhatWaits() {

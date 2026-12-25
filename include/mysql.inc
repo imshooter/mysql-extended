@@ -529,8 +529,9 @@ native bool:mysql_send(MySQL:handle, const query[], MYSQL_TAGS:...);
  * @brief      Send the queries of a file in `scriptfiles`, one after another, and call a public when
  *             they are done.
  *
- * The queries are split at semicolons outside quotes and comments. They stop at the first that
- * fails. Each query gives a result of the cache, which `cache_set_result` chooses.
+ * The queries are split at semicolons outside quotes and comments, or at what a `DELIMITER` line
+ * sets. They stop at the first that fails. Each query gives a result of the cache, which
+ * `cache_set_result` chooses.
  *
  * @param      handle     Handle to send them through.
  * @param      file_path  Path of the file inside `scriptfiles`.
@@ -1956,8 +1957,9 @@ native bool:MySQL_SendQuery(MySQL:handle, const query[], MYSQL_TAGS:...) = mysql
  * @brief      Send the queries of a file in `scriptfiles`, one after another, and call a public when
  *             they are done.
  *
- * The queries are split at semicolons outside quotes and comments. They stop at the first that
- * fails. Each query gives a result of the cache, which `Cache_SetResult` chooses.
+ * The queries are split at semicolons outside quotes and comments, or at what a `DELIMITER` line
+ * sets. They stop at the first that fails. Each query gives a result of the cache, which
+ * `Cache_SetResult` chooses.
  *
  * @param      handle     Handle to send them through.
  * @param      file_path  Path of the file inside `scriptfiles`.

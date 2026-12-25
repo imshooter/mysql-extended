@@ -572,7 +572,8 @@ void appendJson(std::string& output, std::string_view text);
 bool readSettingsFile(const std::string& path, Settings& settings, std::string& error);
 bool setSetting(Settings& settings, std::string_view name, std::string_view value, std::string& error);
 bool safeCharset(const std::string& charset);
-bool splitQueries(const std::string& text, std::vector<std::string>& queries);
+bool splitQueries(std::string_view text, std::vector<std::string>& queries);
+std::string_view withoutMark(std::string_view text);
 size_t roomOf(AMX* amx, cell address);
 
 JsonCell* jsonOf(ResultSet& set, uint32_t row, uint32_t column);

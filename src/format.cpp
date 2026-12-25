@@ -402,6 +402,11 @@ void appendJson(std::string& output, std::string_view text) {
 	output.push_back('"');
 }
 
+std::string_view withoutMark(std::string_view text) {
+	constexpr std::string_view Mark = "\xEF\xBB\xBF";
+	return text.substr(0, Mark.size()) == Mark ? text.substr(Mark.size()) : text;
+}
+
 bool parseStatement(std::string_view pattern, std::string& sql, std::string& types, std::string& error) {
 	sql.clear();
 	types.clear();
@@ -594,22 +599,41 @@ bool formatQuery(AMX* amx, const cell* params, int format, int first, bool backs
 	return true;
 }
 
-bool splitQueries(const std::string& text, std::vector<std::string>& queries) {
+namespace {
+
+constexpr std::string_view DelimiterWord = "delimiter";
+
+bool delimiterLine(std::string_view text) {
+	size_t length = DelimiterWord.size();
+	return text.size() > length && lower(text.substr(0, length)) == DelimiterWord && (text[length] == ' ' || text[length] == '\t');
+}
+
+bool runsInside(std::string_view comment) {
+	std::string_view start = comment.substr(2, 2);
+	return start.substr(0, 1) == "!" || start.substr(0, 1) == "+" || start == "M!";
+}
+
+}
+
+bool splitQueries(std::string_view text, std::vector<std::string>& queries) {
 	std::string query;
+	std::string delimiter = ";";
 	char quote = 0;
-	bool block = false;
+	bool closed = true;
+	auto separate = [&](char space) {
+		if (!query.empty()) {
+			query.push_back(space);
+		}
+	};
+	auto finish = [&]() {
+		if (!query.empty()) {
+			queries.emplace_back(trim(query));
+			query.clear();
+		}
+	};
 	for (size_t at = 0; at < text.size(); ++at) {
 		char character = text[at];
 		char following = at + 1 < text.size() ? text[at + 1] : '\0';
-		if (block) {
-			query.push_back(character);
-			if (character == '*' && following == '/') {
-				query.push_back('/');
-				++at;
-				block = false;
-			}
-			continue;
-		}
 		if (quote != 0) {
 			query.push_back(character);
 			if (character == '\\' && quote != '`' && following != '\0') {
@@ -620,33 +644,40 @@ bool splitQueries(const std::string& text, std::vector<std::string>& queries) {
 			}
 			continue;
 		}
-		if (character == '\'' || character == '"' || character == '`') {
+		if (query.empty() && delimiterLine(text.substr(at))) {
+			size_t end = std::min(text.find('\n', at), text.size());
+			std::string_view chosen = trim(text.substr(at, end - at).substr(DelimiterWord.size()));
+			delimiter = chosen.empty() ? delimiter : std::string(chosen);
+			at = end;
+		} else if (text.substr(at, delimiter.size()) == delimiter) {
+			finish();
+			at += delimiter.size() - 1;
+		} else if (character == '\'' || character == '"' || character == '`') {
 			quote = character;
 			query.push_back(character);
 		} else if (character == '/' && following == '*') {
-			block = true;
-			query.append("/*");
-			++at;
+			size_t end = text.find("*/", at + 2);
+			closed = end != std::string_view::npos;
+			end = closed ? end + 2 : text.size();
+			if (runsInside(text.substr(at))) {
+				query.append(text.substr(at, end - at));
+			} else {
+				separate(' ');
+			}
+			at = end - 1;
 		} else if (character == '#' || (character == '-' && following == '-' && (at + 2 >= text.size() || std::isspace((unsigned char)text[at + 2])))) {
 			while (at < text.size() && text[at] != '\n') {
 				++at;
 			}
-			query.push_back('\n');
-		} else if (character == ';') {
-			std::string_view statement = trim(query);
-			if (!statement.empty()) {
-				queries.emplace_back(statement);
-			}
-			query.clear();
+			separate('\n');
+		} else if (std::isspace((unsigned char)character)) {
+			separate(character);
 		} else {
 			query.push_back(character);
 		}
 	}
-	std::string_view statement = trim(query);
-	if (!statement.empty()) {
-		queries.emplace_back(statement);
-	}
-	return quote == 0 && !block;
+	finish();
+	return quote == 0 && closed;
 }
 
 bool readSettingsFile(const std::string& path, Settings& settings, std::string& error) {
@@ -658,7 +689,7 @@ bool readSettingsFile(const std::string& path, Settings& settings, std::string& 
 	std::string line;
 	std::string value;
 	while (std::getline(file, line)) {
-		std::string_view entry = trim(line);
+		std::string_view entry = trim(withoutMark(line));
 		if (entry.empty() || entry.front() == '#' || entry.front() == ';' || entry.front() == '[') {
 			continue;
 		}

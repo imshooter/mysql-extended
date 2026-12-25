@@ -37,7 +37,7 @@ Scripts that use the usual natives compile and run with `#include <mysql>`. What
 - `POOL_SIZE` is `4` by default, and connections of the pool open when they first have work.
 - `%f` writes a float with as many digits as it needs, and `%.4f` with four decimals.
 - `ERROR_CALLBACK`, an option of the connection or `error_callback` in `mysql.ini`, also calls the public of a failed query, after `OnQueryError`, with `mysql_errno` and `cache_get_errno` giving its error.
-- `mysql_tquery_file` and `mysql_query_file` split the file at semicolons outside quotes and comments, and stop at the first query that fails.
+- `mysql_tquery_file` and `mysql_query_file` split the file at semicolons outside quotes and comments, or at what a `DELIMITER` line sets, and stop at the first query that fails.
 
 ## A first script
 
