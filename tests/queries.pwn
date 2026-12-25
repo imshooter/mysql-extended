@@ -33,6 +33,8 @@ static const gTests[][MAX_TEST_NAME] = {
     "RunsInsideCallbacks",
     "FormatsIntoArrays",
     "FormatsLikePrintf",
+    "FormatsHugeFloats",
+    "PadsAndCutsText",
     "RefusesBadQueries",
     "SendsWithoutCallback",
     "ChangesCharset",
@@ -768,6 +770,30 @@ test FormatsLikePrintf() {
     ASSERT_SAME(query, "   42|00042|7   |ff|FF|10|101|4294967295|0.333|a\\'b|a'b|%|0.5");
     mysql_format(gDatabase, query, sizeof (query), "%f %f %i %d", 1.5, 0.1, -7, 12);
     ASSERT_SAME(query, "1.5 0.1 -7 12");
+}
+
+test FormatsHugeFloats() {
+    new
+        query[96]
+    ;
+
+    ASSERT_EQ(mysql_format(gDatabase, query, sizeof (query), "%.30f", Float:0x7F7FFFFF), 70);
+    ASSERT_SAME(query, "340282346638528859811704183484516925440.000000000000000000000000000000");
+}
+
+test PadsAndCutsText() {
+    new const
+        word[] = "abcde"
+    ;
+
+    new
+        query[64]
+    ;
+
+    mysql_format(gDatabase, query, sizeof (query), "%8s|%-8s|%.3s|%6.2s|%2s", word, word, word, word, word);
+    ASSERT_SAME(query, "abcde   |   abcde|abc|ab    |abcde");
+    mysql_format(gDatabase, query, sizeof (query), "%.3e|%.2q|%.9s", "it's", word, word);
+    ASSERT_SAME(query, "it\\'|'ab'|abcde");
 }
 
 test RefusesBadQueries() {

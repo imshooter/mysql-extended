@@ -13,6 +13,8 @@ namespace mysqlcomponent {
 
 namespace {
 
+constexpr int MostDecimals = 30;
+constexpr int WidestText = 4096;
 
 void appendInteger(std::string& output, long long value) {
 	char buffer[24];
@@ -31,10 +33,10 @@ void appendFloat(std::string& output, float value, int precision) {
 		output.append("NULL");
 		return;
 	}
-	char buffer[64];
+	char buffer[80];
 	auto written = precision < 0
 		? std::to_chars(buffer, buffer + sizeof buffer, value)
-		: std::to_chars(buffer, buffer + sizeof buffer, value, std::chars_format::fixed, std::min(precision, 30));
+		: std::to_chars(buffer, buffer + sizeof buffer, value, std::chars_format::fixed, std::min(precision, MostDecimals));
 	output.append(buffer, written.ptr);
 }
 
@@ -214,6 +216,21 @@ void appendSpec(std::string& output, const std::string& spec, double value) {
 	if (written > 0) {
 		output.append(buffer, std::min<size_t>(size_t(written), sizeof buffer - 1));
 	}
+}
+
+void appendPadded(std::string& output, std::string_view text, size_t width, bool right) {
+	size_t padding = width > text.size() ? width - text.size() : 0;
+	output.append(right ? padding : 0, ' ');
+	output.append(text);
+	output.append(right ? 0 : padding, ' ');
+}
+
+int readNumber(const std::string& pattern, size_t& at) {
+	int number = 0;
+	while (at < pattern.size() && std::isdigit((unsigned char)pattern[at])) {
+		number = std::min(number * 10 + (pattern[at++] - '0'), WidestText);
+	}
+	return number;
 }
 
 void appendBinary(std::string& output, ucell value) {
@@ -467,15 +484,11 @@ bool formatQuery(AMX* amx, const cell* params, int format, int first, bool backs
 		while (++at < pattern.size() && std::strchr("-+ #0", pattern[at]) != nullptr) {
 			plain = false;
 		}
-		while (at < pattern.size() && std::isdigit((unsigned char)pattern[at])) {
-			plain = false;
-			++at;
-		}
+		int width = readNumber(pattern, at);
+		plain = plain && width == 0;
 		if (at < pattern.size() && pattern[at] == '.') {
-			precision = 0;
-			while (++at < pattern.size() && std::isdigit((unsigned char)pattern[at])) {
-				precision = std::min(precision * 10 + (pattern[at] - '0'), 30);
-			}
+			++at;
+			precision = readNumber(pattern, at);
 		}
 		if (at >= pattern.size()) {
 			error = "the query ends inside a specifier";
@@ -557,8 +570,11 @@ bool formatQuery(AMX* amx, const cell* params, int format, int first, bool backs
 					error = "a string of the query cannot be read";
 					return false;
 				}
+				if (precision >= 0 && size_t(precision) < text.size()) {
+					text.resize(size_t(precision));
+				}
 				if (specifier == 's') {
-					output.append(text);
+					appendPadded(output, text, size_t(width), spec.find('-') != std::string::npos);
 				} else if (specifier == 'e') {
 					appendEscaped(output, text, backslash);
 				} else if (specifier == 'j') {
