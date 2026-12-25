@@ -9,6 +9,7 @@ static const gTests[][MAX_TEST_NAME] = {
     "ReadsCells",
     "ReadsByIndex",
     "TruncatesStrings",
+    "MeasuresCells",
     "ReadsBits",
     "EscapesText",
     "FollowsTheEscapesOfTheSession",
@@ -236,6 +237,16 @@ test TruncatesStrings() {
     ASSERT(mysql_query(gDatabase, "SELECT 'abcdef' AS word"));
     ASSERT(cache_get_value_name(0, "word", text));
     ASSERT_SAME(text, "abc");
+}
+
+test MeasuresCells() {
+    ASSERT(mysql_query(gDatabase, "SELECT 'abc' AS word, '' AS nothing, NULL AS none, 1234 AS number"));
+    ASSERT_EQ(cache_get_value_name_length(0, "word"), 3);
+    ASSERT_EQ(cache_get_value_index_length(0, 1), 0);
+    ASSERT_EQ(cache_get_value_length(0, "none"), -1);
+    ASSERT_EQ(cache_get_value_length(0, 3), 4);
+    ASSERT_EQ(cache_get_value_name_length(0, "missing"), -1);
+    ASSERT_EQ(cache_get_value_index_length(1, 0), -1);
 }
 
 test ReadsBits() {

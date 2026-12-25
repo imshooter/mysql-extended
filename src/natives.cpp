@@ -1096,6 +1096,12 @@ cell AMX_NATIVE_CALL n_cache_is_value_index_null(AMX* amx, const cell* params) {
 	return cellAt(amx, params[1], int(params[2]), text, length) && writeCell(amx, params[3], text == nullptr ? 1 : 0);
 }
 
+cell AMX_NATIVE_CALL n_cache_get_value_index_length(AMX* amx, const cell* params) {
+	const char* text = nullptr;
+	uint32_t length = 0;
+	return cellAt(amx, params[1], int(params[2]), text, length) && text != nullptr ? cell(length) : -1;
+}
+
 cell AMX_NATIVE_CALL n_cache_get_value_name(AMX* amx, const cell* params) {
 	const char* text = nullptr;
 	uint32_t length = 0;
@@ -1124,6 +1130,12 @@ cell AMX_NATIVE_CALL n_cache_is_value_name_null(AMX* amx, const cell* params) {
 	const char* text = nullptr;
 	uint32_t length = 0;
 	return cellByName(amx, params[1], params[2], text, length) && writeCell(amx, params[3], text == nullptr ? 1 : 0);
+}
+
+cell AMX_NATIVE_CALL n_cache_get_value_name_length(AMX* amx, const cell* params) {
+	const char* text = nullptr;
+	uint32_t length = 0;
+	return cellByName(amx, params[1], params[2], text, length) && text != nullptr ? cell(length) : -1;
 }
 
 cell AMX_NATIVE_CALL n_cache_get_row(AMX* amx, const cell* params) {
@@ -2041,11 +2053,13 @@ const AMX_NATIVE_INFO natives[] = {
 	{ "cache_get_value_index_float", n_cache_get_value_index_float },
 	{ "cache_get_value_index_bool", n_cache_get_value_index_bool },
 	{ "cache_is_value_index_null", n_cache_is_value_index_null },
+	{ "cache_get_value_index_length", n_cache_get_value_index_length },
 	{ "cache_get_value_name", n_cache_get_value_name },
 	{ "cache_get_value_name_int", n_cache_get_value_name_int },
 	{ "cache_get_value_name_float", n_cache_get_value_name_float },
 	{ "cache_get_value_name_bool", n_cache_get_value_name_bool },
 	{ "cache_is_value_name_null", n_cache_is_value_name_null },
+	{ "cache_get_value_name_length", n_cache_get_value_name_length },
 	{ "cache_get_row", n_cache_get_row },
 	{ "cache_save", n_cache_save },
 	{ "cache_delete", n_cache_delete },

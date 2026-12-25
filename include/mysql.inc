@@ -741,6 +741,18 @@ native bool:cache_get_value_index_bool(row_idx, column_idx, &bool:destination);
 native bool:cache_is_value_index_null(row_idx, column_idx, &bool:destination);
 
 /**
+ * @brief      The length of a cell of the active cache as a string, by the index of its field, for an
+ *             array made to its size.
+ *
+ * @param      row_idx      The row, from `0`.
+ * @param      column_idx   The field, from `0`.
+ *
+ * @return     - the characters of the string, without its end
+ *             - `-1` no cache is active, the row or field does not exist, or the cell is NULL
+ */
+native cache_get_value_index_length(row_idx, column_idx);
+
+/**
  * @brief      Read a cell of the active cache as a string, by the name of its field.
  *
  * A NULL cell reads as `NULL`.
@@ -806,9 +818,22 @@ native bool:cache_get_value_name_bool(row_idx, const column_name[], &bool:destin
 native bool:cache_is_value_name_null(row_idx, const column_name[], &bool:destination);
 
 /**
- * `cache_get_value`, `cache_get_value_int`, `cache_get_value_float`, `cache_get_value_bool` and
- * `cache_is_value_null` read a cell by the name of its field when it is written between quotes, and
- * by its index otherwise. A name held in an array goes to the `_name` natives.
+ * @brief      The length of a cell of the active cache as a string, by the name of its field, for an
+ *             array made to its size.
+ *
+ * @param      row_idx      The row, from `0`.
+ * @param      column_name  The name of the field, in any case.
+ *
+ * @return     - the characters of the string, without its end
+ *             - `-1` no cache is active, the row or field does not exist, or the cell is NULL
+ */
+native cache_get_value_name_length(row_idx, const column_name[]);
+
+/**
+ * `cache_get_value`, `cache_get_value_int`, `cache_get_value_float`, `cache_get_value_bool`,
+ * `cache_get_value_length` and `cache_is_value_null` read a cell by the name of its field when it is
+ * written between quotes, and by its index otherwise. A name held in an array goes to the `_name`
+ * natives.
  */
 #define cache_get_value(%0) (_:MYSQL_CACHE_GET_VALUE:cache_get_value_index(%0))
 #define MYSQL_CACHE_GET_VALUE:cache_get_value_index(%0,"%1",%2) cache_get_value_name(%0,#%1,%2)
@@ -818,6 +843,8 @@ native bool:cache_is_value_name_null(row_idx, const column_name[], &bool:destina
 #define MYSQL_CACHE_GET_VALUE_FLOAT:cache_get_value_index_float(%0,"%1",%2) cache_get_value_name_float(%0,#%1,%2)
 #define cache_get_value_bool(%0) (_:MYSQL_CACHE_GET_VALUE_BOOL:cache_get_value_index_bool(%0))
 #define MYSQL_CACHE_GET_VALUE_BOOL:cache_get_value_index_bool(%0,"%1",%2) cache_get_value_name_bool(%0,#%1,%2)
+#define cache_get_value_length(%0) (_:MYSQL_CACHE_GET_VALUE_LENGTH:cache_get_value_index_length(%0))
+#define MYSQL_CACHE_GET_VALUE_LENGTH:cache_get_value_index_length(%0,"%1") cache_get_value_name_length(%0,#%1)
 #define cache_is_value_null(%0) (_:MYSQL_CACHE_IS_VALUE_NULL:cache_is_value_index_null(%0))
 #define MYSQL_CACHE_IS_VALUE_NULL:cache_is_value_index_null(%0,"%1",%2) cache_is_value_name_null(%0,#%1,%2)
 
@@ -2130,6 +2157,18 @@ native bool:Cache_GetValueIndexBool(row_idx, column_idx, &bool:destination) = ca
 native bool:Cache_IsValueIndexNull(row_idx, column_idx, &bool:destination) = cache_is_value_index_null;
 
 /**
+ * @brief      The length of a cell of the active cache as a string, by the index of its field, for an
+ *             array made to its size.
+ *
+ * @param      row_idx      The row, from `0`.
+ * @param      column_idx   The field, from `0`.
+ *
+ * @return     - the characters of the string, without its end
+ *             - `-1` no cache is active, the row or field does not exist, or the cell is NULL
+ */
+native Cache_GetValueIndexLength(row_idx, column_idx) = cache_get_value_index_length;
+
+/**
  * @brief      Read a cell of the active cache as a string, by the name of its field.
  *
  * A NULL cell reads as `NULL`.
@@ -2193,6 +2232,18 @@ native bool:Cache_GetValueNameBool(row_idx, const column_name[], &bool:destinati
  *             - `false` no cache is active, or the row or field does not exist
  */
 native bool:Cache_IsValueNameNull(row_idx, const column_name[], &bool:destination) = cache_is_value_name_null;
+
+/**
+ * @brief      The length of a cell of the active cache as a string, by the name of its field, for an
+ *             array made to its size.
+ *
+ * @param      row_idx      The row, from `0`.
+ * @param      column_name  The name of the field, in any case.
+ *
+ * @return     - the characters of the string, without its end
+ *             - `-1` no cache is active, the row or field does not exist, or the cell is NULL
+ */
+native Cache_GetValueNameLength(row_idx, const column_name[]) = cache_get_value_name_length;
 
 /**
  * @brief      Read the fields of a row of the active cache, in order, into variables.
