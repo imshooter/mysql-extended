@@ -26,8 +26,8 @@
  * with as many digits as it needs, or `%.4f` with four decimals, and `%F`, `%g`, `%G`, `%a` and
  * `%A` as in `printf`. `%s` writes a string as it is, `%e` escapes it for a string literal and `%q`
  * escapes it and puts it between quotes, and `%.24e` takes only its first 24 characters. `%j` writes
- * a string as a JSON string, for a document that goes into a query as a value. `%Q` writes the text of
- * a query being built. `%%` writes a percent sign.
+ * a string as a JSON string, and escapes it too inside a string literal of the query. `%Q` writes the
+ * text of a query being built. `%%` writes a percent sign.
  *
  * The plugin also offers queries built a piece at a time, prepared statements, batches of rows sent
  * in one command, transactions, an ORM, JSON cells, and passwords hashed with Argon2id or bcrypt on

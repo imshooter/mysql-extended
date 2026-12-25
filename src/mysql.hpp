@@ -369,11 +369,17 @@ bool quiet(MYSQL* mysql);
 void keepAlive(MYSQL* mysql);
 
 /**
- * @brief      A query a script builds a piece at a time before sending it.
+ * @brief      A query being written, whole or a piece at a time, and the quote it leaves open, looked
+ *             for as far as `read`.
  */
 struct Builder {
 	int connection = 0;
 	std::string text;
+	size_t read = 0;
+	char quote = 0;
+
+	bool quoted();
+	void cut(size_t size);
 };
 
 /**
@@ -565,7 +571,7 @@ void closeAll();
 bool readString(AMX* amx, cell address, std::string& output);
 int writeString(AMX* amx, cell address, std::string_view text, cell size);
 cell* addressOf(AMX* amx, cell address);
-bool formatQuery(AMX* amx, const cell* params, int format, int first, bool backslash, std::string& output, std::string& error, bool literal = true);
+bool formatQuery(AMX* amx, const cell* params, int format, int first, bool backslash, Builder& query, std::string& error, bool literal = true);
 bool parseStatement(std::string_view pattern, std::string& sql, std::string& types, std::string& error);
 void appendEscaped(std::string& output, std::string_view text, bool backslash);
 void appendJson(std::string& output, std::string_view text);

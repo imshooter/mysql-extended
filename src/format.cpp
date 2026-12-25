@@ -402,6 +402,28 @@ void appendJson(std::string& output, std::string_view text) {
 	output.push_back('"');
 }
 
+bool Builder::quoted() {
+	for (; read < text.size(); ++read) {
+		char character = text[read];
+		if (quote == 0) {
+			quote = character == '\'' || character == '"' || character == '`' ? character : '\0';
+		} else if (character == '\\' && quote != '`') {
+			++read;
+		} else if (character == quote) {
+			quote = 0;
+		}
+	}
+	return quote != 0;
+}
+
+void Builder::cut(size_t size) {
+	text.resize(size);
+	if (read > size) {
+		read = 0;
+		quote = 0;
+	}
+}
+
 std::string_view withoutMark(std::string_view text) {
 	constexpr std::string_view Mark = "\xEF\xBB\xBF";
 	return text.substr(0, Mark.size()) == Mark ? text.substr(Mark.size()) : text;
@@ -462,10 +484,11 @@ bool parseStatement(std::string_view pattern, std::string& sql, std::string& typ
 	return true;
 }
 
-bool formatQuery(AMX* amx, const cell* params, int format, int first, bool backslash, std::string& output, std::string& error, bool literal) {
+bool formatQuery(AMX* amx, const cell* params, int format, int first, bool backslash, Builder& query, std::string& error, bool literal) {
 	static std::string pattern;
 	static std::string text;
 	static std::string spec;
+	std::string& output = query.text;
 	if (!readString(amx, params[format], pattern)) {
 		error = "the query is not a string";
 		return false;
@@ -582,6 +605,10 @@ bool formatQuery(AMX* amx, const cell* params, int format, int first, bool backs
 					appendPadded(output, text, size_t(width), spec.find('-') != std::string::npos);
 				} else if (specifier == 'e') {
 					appendEscaped(output, text, backslash);
+				} else if (specifier == 'j' && backslash && query.quoted()) {
+					std::string json;
+					appendJson(json, text);
+					appendEscaped(output, json, backslash);
 				} else if (specifier == 'j') {
 					appendJson(output, text);
 				} else {

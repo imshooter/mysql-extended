@@ -15,6 +15,7 @@ static const gTests[][MAX_TEST_NAME] = {
     "FailedBatchCallsOnQueryError",
     "EmptyBatchCallsBack",
     "WritesJSON",
+    "WritesJSONInsideQuotes",
     "RefusesWrongValues",
     "ReportsBadStatements",
     "ClosesStatements",
@@ -302,6 +303,35 @@ test WritesJSON() {
     ASSERT_SAME(text, said);
     ASSERT_EQ(JSONInt(0, "doc", "n"), 3);
     MySQL_CloseStatement(json);
+}
+
+test WritesJSONInsideQuotes() {
+    new const
+        said[] = "it's \"me\" \\ bye\n"
+    ;
+
+    new
+        text[32]
+    ;
+
+    ASSERT(MySQL_Query(gDatabase, "SELECT '{\"say\": %j, \"n\": %i}' AS doc", true, said, 3));
+    ASSERT(Cache_GetJSONValue(0, "doc", "say", text));
+    ASSERT_SAME(text, said);
+    ASSERT_EQ(JSONInt(0, "doc", "n"), 3);
+
+    new const
+        Builder:query = MySQL_CreateBuilder(gDatabase, "SELECT '{")
+    ;
+
+    MySQL_AppendBuilder(query, "%j: %j, ", "first", said);
+    MySQL_AppendBuilder(query, "%j: %j, ", "last", said);
+    MySQL_TrimBuilder(query, 2);
+    MySQL_AppendBuilder(query, "}' AS doc, %q AS name", said);
+    ASSERT(MySQL_QueryBuilder(query));
+    ASSERT(Cache_GetJSONValue(0, "doc", "last", text));
+    ASSERT_SAME(text, said);
+    ASSERT(Cache_GetValueName(0, "name", text));
+    ASSERT_SAME(text, said);
 }
 
 test RefusesWrongValues() {

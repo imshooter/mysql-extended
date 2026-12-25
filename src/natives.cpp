@@ -813,19 +813,19 @@ cell AMX_NATIVE_CALL n_mysql_format(AMX* amx, const cell* params) {
 	if (connection == nullptr || params[3] <= 0) {
 		return 0;
 	}
-	std::string query;
+	Builder query;
 	std::string error;
 	if (!formatQuery(amx, params, 4, 5, connection->backslashEscapes(), query, error, false)) {
 		warn("mysql_format", error);
 		writeString(amx, params[2], "", params[3]);
 		return 0;
 	}
-	if (query.size() >= size_t(params[3])) {
-		warn("mysql_format", "the query takes " + std::to_string(query.size()) + " characters, more than the " + std::to_string(params[3] - 1) + " of the array");
+	if (query.text.size() >= size_t(params[3])) {
+		warn("mysql_format", "the query takes " + std::to_string(query.text.size()) + " characters, more than the " + std::to_string(params[3] - 1) + " of the array");
 		writeString(amx, params[2], "", params[3]);
 		return 0;
 	}
-	return writeString(amx, params[2], query, params[3]);
+	return writeString(amx, params[2], query.text, params[3]);
 }
 
 cell AMX_NATIVE_CALL n_mysql_set_charset(AMX* amx, const cell* params) {
@@ -927,13 +927,13 @@ cell sendFormatted(AMX* amx, const cell* params, bool parallel, const char* nati
 	if (!capture(amx, params, 3, 4, 5, callback, next, native, false)) {
 		return false;
 	}
-	std::string query;
+	Builder query;
 	std::string error;
 	if (!formatQuery(amx, params, 2, next, connection->backslashEscapes(), query, error)) {
 		warn(native, error);
 		return false;
 	}
-	return submit(amx, *connection, queryJob(std::move(query), std::move(callback), parallel));
+	return submit(amx, *connection, queryJob(std::move(query.text), std::move(callback), parallel));
 }
 
 cell AMX_NATIVE_CALL n_mysql_tquery(AMX* amx, const cell* params) {
@@ -957,13 +957,13 @@ cell AMX_NATIVE_CALL n_mysql_send(AMX* amx, const cell* params) {
 	if (connection == nullptr) {
 		return false;
 	}
-	std::string query;
+	Builder query;
 	std::string error;
 	if (!formatQuery(amx, params, 2, 3, connection->backslashEscapes(), query, error)) {
 		warn("mysql_send", error);
 		return false;
 	}
-	return submit(amx, *connection, queryJob(std::move(query), Callback(), false));
+	return submit(amx, *connection, queryJob(std::move(query.text), Callback(), false));
 }
 
 cell AMX_NATIVE_CALL n_mysql_query(AMX* amx, const cell* params) {
@@ -980,13 +980,13 @@ cell AMX_NATIVE_CALL n_mysql_query_format(AMX* amx, const cell* params) {
 	if (connection == nullptr) {
 		return 0;
 	}
-	std::string query;
+	Builder query;
 	std::string error;
 	if (!formatQuery(amx, params, 2, 4, connection->backslashEscapes(), query, error)) {
 		warn("mysql_query_format", error);
 		return 0;
 	}
-	return runSync(amx, *connection, queryJob(std::move(query), Callback(), false), params[3] != 0);
+	return runSync(amx, *connection, queryJob(std::move(query.text), Callback(), false), params[3] != 0);
 }
 
 cell AMX_NATIVE_CALL n_mysql_tquery_file(AMX* amx, const cell* params) {
@@ -1572,7 +1572,7 @@ cell AMX_NATIVE_CALL n_mysql_builder_create(AMX* amx, const cell* params) {
 	builder.connection = connection->id();
 	if (arguments(params) >= 2) {
 		std::string error;
-		if (!formatQuery(amx, params, 2, 3, connection->backslashEscapes(), builder.text, error)) {
+		if (!formatQuery(amx, params, 2, 3, connection->backslashEscapes(), builder, error)) {
 			warn("mysql_builder_create", error);
 			return 0;
 		}
@@ -1590,8 +1590,8 @@ cell AMX_NATIVE_CALL n_mysql_builder_append(AMX* amx, const cell* params) {
 	}
 	size_t size = builder->text.size();
 	std::string error;
-	if (!formatQuery(amx, params, 2, 3, connection->backslashEscapes(), builder->text, error)) {
-		builder->text.resize(size);
+	if (!formatQuery(amx, params, 2, 3, connection->backslashEscapes(), *builder, error)) {
+		builder->cut(size);
 		warn("mysql_builder_append", error);
 		return false;
 	}
@@ -1603,7 +1603,7 @@ cell AMX_NATIVE_CALL n_mysql_builder_trim(AMX* amx, const cell* params) {
 	if (builder == nullptr || params[2] < 0) {
 		return false;
 	}
-	builder->text.resize(builder->text.size() - std::min(builder->text.size(), size_t(params[2])));
+	builder->cut(builder->text.size() - std::min(builder->text.size(), size_t(params[2])));
 	return true;
 }
 
@@ -1617,7 +1617,7 @@ cell AMX_NATIVE_CALL n_mysql_builder_clear(AMX* amx, const cell* params) {
 	if (builder == nullptr) {
 		return false;
 	}
-	builder->text.clear();
+	builder->cut(0);
 	return true;
 }
 
@@ -1860,12 +1860,14 @@ cell AMX_NATIVE_CALL n_mysql_transaction_add(AMX* amx, const cell* params) {
 	if (connection == nullptr) {
 		return false;
 	}
-	Step step;
+	Builder query;
 	std::string error;
-	if (!formatQuery(amx, params, 2, 3, connection->backslashEscapes(), step.query, error)) {
+	if (!formatQuery(amx, params, 2, 3, connection->backslashEscapes(), query, error)) {
 		warn("mysql_transaction_add", error);
 		return false;
 	}
+	Step step;
+	step.query = std::move(query.text);
 	transaction->steps.push_back(std::move(step));
 	return true;
 }
