@@ -9,6 +9,7 @@ static const gTests[][MAX_TEST_NAME] = {
     "ReadsCells",
     "ReadsByIndex",
     "TruncatesStrings",
+    "ReadsBits",
     "EscapesText",
     "KeepsLatin1",
     "RunsInOrder",
@@ -230,6 +231,32 @@ test TruncatesStrings() {
     ASSERT(mysql_query(gDatabase, "SELECT 'abcdef' AS word"));
     ASSERT(cache_get_value_name(0, "word", text));
     ASSERT_SAME(text, "abc");
+}
+
+test ReadsBits() {
+    new
+        bool:flag
+    ;
+
+    mysql_query(gDatabase, "CREATE TEMPORARY TABLE mysql_bits_test (small BIT(1), large BIT(10), none BIT(8) NULL)", false);
+    mysql_query(gDatabase, "INSERT INTO mysql_bits_test VALUES (b'1', b'1100000001', NULL)", false);
+
+    new const
+        Statement:statement = mysql_stmt_prepare(gDatabase, "SELECT * FROM mysql_bits_test")
+    ;
+
+    ASSERT(mysql_query(gDatabase, "SELECT * FROM mysql_bits_test"));
+    ASSERT_EQ(CellInt(0, "small"), 1);
+    ASSERT_EQ(CellInt(0, "large"), 769);
+    ASSERT(cache_get_value_name_bool(0, "small", flag));
+    ASSERT(flag);
+    ASSERT(cache_is_value_name_null(0, "none", flag));
+    ASSERT(flag);
+    ASSERT(mysql_stmt_query(statement, true));
+    ASSERT_EQ(CellInt(0, "small"), 1);
+    ASSERT_EQ(CellInt(0, "large"), 769);
+    mysql_stmt_close(statement);
+    mysql_query(gDatabase, "DROP TEMPORARY TABLE mysql_bits_test", false);
 }
 
 test EscapesText() {

@@ -74,8 +74,20 @@ void copyColumns(MYSQL_RES* res, ResultSet& set) {
 	}
 }
 
+std::string bitsToNumber(const char* bytes, unsigned long length) {
+	uint64_t value = 0;
+	for (unsigned long index = 0; index != length; ++index) {
+		value = value << 8 | (unsigned char)bytes[index];
+	}
+	return std::to_string(value);
+}
+
 void appendText(ResultSet& set, unsigned column, const char* text, unsigned long length) {
-	set.data.append(text, length);
+	if (set.columns[column].type == MYSQL_TYPE_BIT) {
+		set.data.append(bitsToNumber(text, length));
+	} else {
+		set.data.append(text, length);
+	}
 	set.data.push_back('\0');
 }
 
