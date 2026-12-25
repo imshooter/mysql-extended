@@ -7,7 +7,7 @@
  * mysql, a MySQL and MariaDB plugin for open.mp and SA-MP.
  *
  * The natives keep the names scripts of SA-MP have long used for MySQL, as `mysql_tquery` and
- * `cache_get_value_name_int`, and comes again with an open.mp name, as `MySQL_ThreadedQuery` and
+ * `cache_get_value_name_int`, and each comes again with an open.mp name, as `MySQL_ThreadedQuery` and
  * `Cache_GetValueNameInt`. Both names call the same native. The same binary loads as an open.mp
  * component or as a legacy plugin.
  *
@@ -25,8 +25,9 @@
  * with flags, width and precision as in `printf`. `%b` writes one in binary. `%f` writes a float
  * with as many digits as it needs, or `%.4f` with four decimals, and `%F`, `%g`, `%G`, `%a` and
  * `%A` as in `printf`. `%s` writes a string as it is, `%e` escapes it for a string literal and `%q`
- * escapes it and puts it between quotes. `%j` writes a string as a JSON string. `%Q` writes the
- * text of a query being built. `%%` writes a percent sign.
+ * escapes it and puts it between quotes, and `%.24e` takes only its first 24 characters. `%j` writes
+ * a string as a JSON string, for a document that goes into a query as a value. `%Q` writes the text of
+ * a query being built. `%%` writes a percent sign.
  *
  * The plugin also offers queries built a piece at a time, prepared statements, batches of rows sent
  * in one command, transactions, an ORM, JSON cells, and passwords hashed with Argon2id or bcrypt on
@@ -318,7 +319,7 @@ native bool:mysql_error(destination[], max_len = sizeof (destination), MySQL:han
  * @param      handle       Handle whose escaping is used.
  *
  * @return     - the length of the escaped string
- *             - `0` it does not fit, and the array is left empty, or the handle does not exist
+ *             - `-1` it does not fit, and the array is left as it was, or the handle is not connected
  */
 native mysql_escape_string(const source[], destination[], max_len = sizeof (destination), MySQL:handle = MYSQL_DEFAULT_HANDLE);
 
@@ -1800,7 +1801,7 @@ native bool:MySQL_GetError(destination[], max_len = sizeof (destination), MySQL:
  * @param      handle       Handle whose escaping is used.
  *
  * @return     - the length of the escaped string
- *             - `0` it does not fit, and the array is left empty, or the handle does not exist
+ *             - `-1` it does not fit, and the array is left as it was, or the handle is not connected
  */
 native MySQL_EscapeString(const source[], destination[], max_len = sizeof (destination), MySQL:handle = MYSQL_DEFAULT_HANDLE) = mysql_escape_string;
 
