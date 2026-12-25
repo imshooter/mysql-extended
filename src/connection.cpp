@@ -468,6 +468,7 @@ void Connection::execute(Worker& worker, Job& job) {
 		default:
 			break;
 	}
+	noteEscapes(worker);
 	worker.lastUsed = Clock::now();
 	job.ended = worker.lastUsed;
 }
@@ -478,6 +479,13 @@ void Connection::failMemory(Worker& worker, Job& job) {
 	job.result->error = CR_OUT_OF_MEMORY;
 	job.result->message = "the result does not fit in the memory of the server";
 	job.ended = Clock::now();
+}
+
+void Connection::noteEscapes(Worker& worker) {
+	unsigned int status = 0;
+	if (worker.ordered && worker.connected && mariadb_get_infov(worker.mysql, MARIADB_CONNECTION_SERVER_STATUS, &status) == 0) {
+		backslash_.store((status & SERVER_STATUS_NO_BACKSLASH_ESCAPES) == 0, std::memory_order_relaxed);
+	}
 }
 
 bool Connection::runText(Worker& worker, const std::string& query, Result& result) {
@@ -616,21 +624,13 @@ bool Connection::open(Worker& worker, Result& result) {
 	worker.lastUsed = Clock::now();
 	result.server = mysql_get_server_info(mysql);
 	if (worker.ordered) {
-		bool backslash = true;
-		if (mysql_query(worker.mysql, "SELECT @@SESSION.sql_mode, @@SESSION.max_allowed_packet") == 0) {
-			MYSQL_RES* modes = mysql_store_result(worker.mysql);
-			if (modes != nullptr) {
-				MYSQL_ROW row = mysql_fetch_row(modes);
-				if (row != nullptr && row[0] != nullptr && std::strstr(row[0], "NO_BACKSLASH_ESCAPES") != nullptr) {
-					backslash = false;
-				}
-				if (row != nullptr && row[1] != nullptr) {
-					worker.maxPacket = std::strtoul(row[1], nullptr, 10);
-				}
-				mysql_free_result(modes);
+		if (mysql_query(mysql, "SELECT @@SESSION.max_allowed_packet") == 0) {
+			ResultPointer limit(mysql_store_result(mysql));
+			MYSQL_ROW row = limit == nullptr ? nullptr : mysql_fetch_row(limit.get());
+			if (row != nullptr && row[0] != nullptr) {
+				worker.maxPacket = std::strtoul(row[0], nullptr, 10);
 			}
 		}
-		backslash_.store(backslash, std::memory_order_relaxed);
 		connected_.store(true, std::memory_order_relaxed);
 		std::lock_guard<std::mutex> lock(mutex_);
 		lastError_ = 0;

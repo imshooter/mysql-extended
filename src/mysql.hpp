@@ -321,6 +321,7 @@ private:
 	void close(Worker& worker);
 	void fail(Worker& worker, Result& result);
 	void failMemory(Worker& worker, Job& job);
+	void noteEscapes(Worker& worker);
 	bool latin1() const;
 	MYSQL_STMT* prepared(Worker& worker, uint64_t key, const std::string& sql, size_t values, Result& result);
 	void dropStatement(Worker& worker, uint64_t key);

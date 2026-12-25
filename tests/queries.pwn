@@ -11,6 +11,7 @@ static const gTests[][MAX_TEST_NAME] = {
     "TruncatesStrings",
     "ReadsBits",
     "EscapesText",
+    "FollowsTheEscapesOfTheSession",
     "KeepsLatin1",
     "RunsInOrder",
     "FailureCallsOnQueryError",
@@ -281,6 +282,28 @@ test EscapesText() {
     ASSERT_SAME(escaped, "it\\'s");
     ASSERT_EQ(mysql_escape_string("it's", tiny, sizeof (tiny), gDatabase), -1);
     ASSERT_EQ(mysql_escape_string("it's", escaped, sizeof (escaped), MySQL:99), -1);
+}
+
+test FollowsTheEscapesOfTheSession() {
+    new const
+        name[] = "it's \\ here",
+        MySQL:other = Test_Connect()
+    ;
+
+    new
+        text[32]
+    ;
+
+    mysql_query(other, "SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, ',NO_BACKSLASH_ESCAPES')", false);
+    mysql_format(other, text, sizeof (text), "%e", name);
+    ASSERT_SAME(text, "it''s \\ here");
+    ASSERT(mysql_query_format(other, "SELECT %q AS name", true, name));
+    ASSERT(cache_get_value_name(0, "name", text));
+    ASSERT_SAME(text, name);
+    mysql_query(other, "SET SESSION sql_mode = ''", false);
+    mysql_format(other, text, sizeof (text), "%e", name);
+    ASSERT_SAME(text, "it\\'s \\\\ here");
+    mysql_close(other);
 }
 
 test KeepsLatin1() {
