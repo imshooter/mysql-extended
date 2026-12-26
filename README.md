@@ -24,6 +24,16 @@ A MySQL and MariaDB plugin for open.mp and SA-MP. Its natives keep the names SA-
 
 ## Installation
 
+> [!WARNING]
+> `x86` and `x64` are about your **server**, not your Windows or Linux. SA-MP and the server on the releases page of open.mp are `x86`, even on a 64 bit system. Take an `x64` zip only if you run the 64 bit server of open.mp.
+>
+> With the wrong file the server opens without the plugin and your gamemode does not run. The log says `Function not registered: mysql_connect` on open.mp or `Run time error 19` on SA-MP, and above it:
+> - open.mp on Windows: `Failed to load component: %1 is not a valid Win32 application.`
+> - open.mp on Linux: `Failed to load component: components/mysql.so: wrong ELF class`
+> - SA-MP: `Loading plugin: mysql.dll` and then `Failed.`
+>
+> Replace the file with the one of the other zip. Nothing else has to change.
+
 1. Download the latest release from [Releases](https://github.com/imshooter/mysql-extended/releases), the zip for your server and system: `omp-windows-x86` or `omp-linux-x86` for open.mp, `omp-windows-x64` or `omp-linux-x64` for its 64 bit server, `samp-windows-x86` or `samp-linux-x86` for SA-MP. The 32 bit binary is the same for open.mp and SA-MP.
 2. On open.mp, place `mysql.dll` or `mysql.so` in the `components` folder. On SA-MP, place it in `plugins` and add it to the `plugins` line of `server.cfg`.
 3. Place `mysql.inc` in the include folder of the compiler, `qawno/include` or `pawno/include`, and include it with `#include <mysql>`.
