@@ -1,4 +1,4 @@
-name: Build omp-mysql
+name: Build mysql
 
 on:
   push:
@@ -132,7 +132,7 @@ jobs:
       - name: Configure CMake
         run: cmake -S . -B build -A ${{ matrix.platform }}
 
-      - name: Build omp-mysql
+      - name: Build mysql
         run: cmake --build build --config Release --target mysql --parallel 2
 
       - name: Upload the Windows build
@@ -144,7 +144,7 @@ jobs:
           retention-days: 14
 
   test-linux:
-    name: Test on ${{ matrix.system }}
+    name: Test on ${{ matrix.system }} with ${{ matrix.database }}
     needs: build-linux
     runs-on: ubuntu-24.04
     container: ${{ matrix.system }}
@@ -152,19 +152,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system:
-          - ubuntu:20.04
-          - debian:12
-          - ubuntu:24.04
+        include:
+          - system: ubuntu:20.04
+            database: mariadb:10.11
+          - system: debian:12
+            database: mariadb:10.11
+          - system: ubuntu:24.04
+            database: mariadb:10.11
+          - system: ubuntu:24.04
+            database: mysql:8.4
+
+    env:
+      DATABASE_PASSWORD: secret
 
     services:
-      mariadb:
-        image: mariadb:10.11
+      database:
+        image: ${{ matrix.database }}
         env:
-          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
-          MARIADB_DATABASE: mysql_test
+          MYSQL_ROOT_PASSWORD: secret
+          MYSQL_DATABASE: mysql_test
         options: >-
-          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-cmd "mysqladmin ping --host 127.0.0.1"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
@@ -177,6 +185,12 @@ jobs:
           dpkg --add-architecture i386
           apt-get update
           apt-get install -y curl ca-certificates libc6:i386 libatomic1:i386 libstdc++6:i386
+
+      - name: Turn off the TLS of MySQL
+        if: startsWith(matrix.database, 'mysql')
+        run: |
+          apt-get install -y mysql-client
+          mysql --host database --user root --password="$DATABASE_PASSWORD" --execute "SET GLOBAL tls_version = ''; ALTER INSTANCE RELOAD TLS NO ROLLBACK ON ERROR; FLUSH PRIVILEGES"
 
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -210,7 +224,7 @@ jobs:
           failed=0
 
           build_script() {
-            printf '#define TEST_HOST "mariadb"\n#include "tests/%s.pwn"\n' "$1" > "ci-$1.pwn"
+            printf '#define TEST_HOST "database"\n#define TEST_PASSWORD "%s"\n#include "tests/%s.pwn"\n' "$DATABASE_PASSWORD" "$1" > "ci-$1.pwn"
             "$pawncc" "ci-$1.pwn" -itests -iinclude "-i$includes" '-;+' '-(+' -d2 "-o$server/$2/$1.amx"
           }
           build_script shared-side filterscripts
@@ -222,10 +236,10 @@ jobs:
               "announce": false,
               "enable_query": false,
               "max_players": 2,
-              "name": "omp-mysql test",
+              "name": "mysql test",
               "network": { "bind": "127.0.0.1", "port": 7777 },
               "pawn": { "legacy_plugins": [], "main_scripts": ["$name"], "side_scripts": [] },
-              "rcon": { "enable": false, "password": "omp-mysql-test" },
+              "rcon": { "enable": false, "password": "mysql-test" },
               "logging": { "use_prefix": false, "use_timestamp": false }
           }
           EOF
