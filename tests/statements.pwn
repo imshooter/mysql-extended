@@ -41,6 +41,7 @@ forward OnBatchFailed(context);
 forward OnEmptyBatch(context);
 
 public OnGameModeInit() {
+    MySQL_SetGlobalOption(DUPLICATE_CONNECTIONS, true);
     gDatabase = Test_Connect();
     MySQL_Query(gDatabase, "DROP TABLE IF EXISTS mysql_statements_test", false);
     MySQL_Query(gDatabase, "CREATE TABLE mysql_statements_test (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(64) NOT NULL, amount INT NOT NULL, ratio FLOAT NULL, flags INT UNSIGNED NULL, doc JSON NULL, big TEXT NULL, UNIQUE KEY name (name)) DEFAULT CHARSET=utf8mb4", false);
@@ -385,15 +386,23 @@ test ClosesStatements() {
 
 test PreparesAgainAfterReconnect() {
     new const
-        Statement:select = MySQL_PrepareStatement(gDatabase, "SELECT %i * 2 AS twice")
+        MySQL:other = Test_Connect(),
+        Statement:select = MySQL_PrepareStatement(other, "SELECT %i * 2 AS twice, CONNECTION_ID() AS id")
     ;
 
     ASSERT(MySQL_QueryStatement(select, true, 4));
     ASSERT_EQ(CellInt(0, "twice"), 8);
-    MySQL_Query(gDatabase, "KILL CONNECTION_ID()", false);
+
+    new const
+        id = CellInt(0, "id")
+    ;
+
+    MySQL_Query(gDatabase, "KILL %i", false, id);
+    MySQL_Query(gDatabase, "SELECT SLEEP(0.2)", false);
     ASSERT(MySQL_QueryStatement(select, true, 5));
     ASSERT_EQ(CellInt(0, "twice"), 10);
-    MySQL_CloseStatement(select);
+    ASSERT_NE(CellInt(0, "id"), id);
+    ASSERT(MySQL_Close(other));
 }
 
 test KeepsBatchesApart() {
