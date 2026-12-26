@@ -3,7 +3,7 @@
 [![release](https://img.shields.io/github/v/release/imshooter/mysql-extended)](https://github.com/imshooter/mysql-extended/releases/latest) [![Build](https://img.shields.io/github/actions/workflow/status/imshooter/mysql-extended/main.yml?branch=main&label=Build&logo=github)](https://github.com/imshooter/mysql-extended/actions/workflows/main.yml)
 
 > [!NOTE]
-> MySQL is experimental and already runs in production. Its natives may still change from one version to the next. It was made with Claude Opus 5.5, a model by [Anthropic](https://www.anthropic.com).
+> MySQL is experimental and already runs in production. Its natives may still change from one version to the next. It was made with Claude Opus 5.5 and 5.6, models by [Anthropic](https://www.anthropic.com).
 
 A MySQL and MariaDB plugin for open.mp and SA-MP. Its natives keep the names SA-MP scripts have long used for MySQL, as `mysql_tquery` and `cache_get_value_name_int`, so a script that uses them needs no change, and they come again with open.mp names, as `MySQL_ThreadedQuery`. It adds prepared statements sent in bulk, transactions, JSON cells, passwords hashed with Argon2id or bcrypt, and less work on the game thread.
 
@@ -24,11 +24,11 @@ A MySQL and MariaDB plugin for open.mp and SA-MP. Its natives keep the names SA-
 
 ## Installation
 
-1. Download the latest release from [Releases](https://github.com/imshooter/mysql-extended/releases), the zip for your server and system: `omp-windows-x86` or `omp-linux-x86` for open.mp, `samp-windows-x86` or `samp-linux-x86` for SA-MP. The binary is the same in all of them.
+1. Download the latest release from [Releases](https://github.com/imshooter/mysql-extended/releases), the zip for your server and system: `omp-windows-x86` or `omp-linux-x86` for open.mp, `omp-windows-x64` for its 64 bit server, `samp-windows-x86` or `samp-linux-x86` for SA-MP. The 32 bit binary is the same for open.mp and SA-MP.
 2. On open.mp, place `mysql.dll` or `mysql.so` in the `components` folder. On SA-MP, place it in `plugins` and add it to the `plugins` line of `server.cfg`.
 3. Place `mysql.inc` in the include folder of the compiler, `qawno/include` or `pawno/include`, and include it with `#include <mysql>`.
 
-Tested with open.mp 1.6.7 and SA-MP 0.3.7-R2, with MariaDB 10.4 on Windows and MariaDB 10.11 on Ubuntu 20.04, Debian 12 and Ubuntu 24.04. The Linux build needs glibc 2.28 or later, and OpenSSL 3.0 is linked into it, so it needs no other library.
+Tested with open.mp 1.6.7 and SA-MP 0.3.7-R2, with MariaDB 10.4 on Windows, MariaDB 10.11 on Ubuntu 20.04, Debian 12 and Ubuntu 24.04, and MySQL 8.4 on Ubuntu 24.04. The Linux build needs glibc 2.28 or later, and OpenSSL 3.0 is linked into it, so it needs no other library.
 
 ## Coming from another MySQL plugin
 
@@ -140,16 +140,16 @@ Measured on one computer against MariaDB 10.4 on the same machine, open.mp 1.6.7
 
 | | Time |
 | --- | --- |
-| Sending a query, on the game thread | 0.8 µs |
-| 500 queries in order | 45 ms |
-| 500 parallel queries | 16 ms |
-| A formatted query into an array | 0.64 µs |
-| Six cells of a row by name | 0.6 µs |
-| A query waited for | 64 µs |
-| 2000 rows of a batch | 15 ms |
-| 5000 inserts in order, in one transaction | 310 ms |
-| An Argon2id hash, 19 MiB and two passes | 25 ms |
-| Eight Argon2id hashes at once | 55 ms |
+| Sending a query, on the game thread | 0.85 µs |
+| 500 queries in order | 40 ms |
+| 500 parallel queries | 15 ms |
+| A query formatted into an array, with four values | 1.0 µs |
+| Six cells of a row by name | 0.66 µs |
+| A query waited for | 60 µs |
+| 2000 rows of a batch | 20 ms |
+| 5000 inserts in order, in one transaction | 270 ms |
+| An Argon2id hash, 19 MiB and two passes | 20 ms |
+| Eight Argon2id hashes at once | 50 ms |
 
 ## Documentation
 
@@ -163,12 +163,13 @@ The tests in [`tests`](tests) run as a gamemode against a database, and shut the
 - [`tests/statements.pwn`](tests/statements.pwn): prepared statements and batches, with the open.mp names.
 - [`tests/transactions.pwn`](tests/transactions.pwn): transactions committed and rolled back.
 - [`tests/orm.pwn`](tests/orm.pwn): the ORM.
+- [`tests/shared.pwn`](tests/shared.pwn): a handle that two scripts share, with [`tests/shared-side.pwn`](tests/shared-side.pwn) in `filterscripts`.
 - [`tests/passwords.pwn`](tests/passwords.pwn): hashes and known vectors of Argon2 and bcrypt.
 - [`tests/settings.pwn`](tests/settings.pwn): limits, timeouts, environment variables and required TLS, against a server without TLS.
 
 ## Building
 
-CMake 3.19 or later fetches the open.mp SDK, the Pawn headers and MariaDB Connector/C 3.4.11. The releases of the server are 32 bit, and the plugin must match it: `-A x64` builds it on Windows for the 64 bit server.
+CMake 3.19 or later fetches the open.mp SDK, the Pawn headers and MariaDB Connector/C 3.4.11. The plugin must match the server: `-A x64` in place of `-A Win32` builds it for the 64 bit server of open.mp on Windows.
 
 On Windows, with Visual Studio 2022 or its Build Tools:
 
