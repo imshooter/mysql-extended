@@ -24,7 +24,7 @@ A MySQL and MariaDB plugin for open.mp and SA-MP. Its natives keep the names SA-
 
 ## Installation
 
-1. Download the latest release from [Releases](https://github.com/imshooter/mysql-extended/releases), the zip for your server and system: `omp-windows-x86` or `omp-linux-x86` for open.mp, `omp-windows-x64` for its 64 bit server, `samp-windows-x86` or `samp-linux-x86` for SA-MP. The 32 bit binary is the same for open.mp and SA-MP.
+1. Download the latest release from [Releases](https://github.com/imshooter/mysql-extended/releases), the zip for your server and system: `omp-windows-x86` or `omp-linux-x86` for open.mp, `omp-windows-x64` or `omp-linux-x64` for its 64 bit server, `samp-windows-x86` or `samp-linux-x86` for SA-MP. The 32 bit binary is the same for open.mp and SA-MP.
 2. On open.mp, place `mysql.dll` or `mysql.so` in the `components` folder. On SA-MP, place it in `plugins` and add it to the `plugins` line of `server.cfg`.
 3. Place `mysql.inc` in the include folder of the compiler, `qawno/include` or `pawno/include`, and include it with `#include <mysql>`.
 
@@ -169,7 +169,7 @@ The tests in [`tests`](tests) run as a gamemode against a database, and shut the
 
 ## Building
 
-CMake 3.19 or later fetches the open.mp SDK, the Pawn headers and MariaDB Connector/C 3.4.11. The plugin must match the server: `-A x64` in place of `-A Win32` builds it for the 64 bit server of open.mp on Windows.
+CMake 3.19 or later fetches the open.mp SDK, the Pawn headers and MariaDB Connector/C 3.4.11. The plugin must match the server: `-A x64` in place of `-A Win32` builds it for the 64 bit server of open.mp on Windows, and `-m64` in place of `-m32`, with a 64 bit OpenSSL, on Linux.
 
 On Windows, with Visual Studio 2022 or its Build Tools:
 
