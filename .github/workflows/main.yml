@@ -13,9 +13,20 @@ env:
 
 jobs:
   build-linux:
-    name: Linux x86 32-bit
+    name: Linux ${{ matrix.size }}
     runs-on: ubuntu-24.04
     container: ubuntu:20.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - size: x86
+            flag: -m32
+            openssl: linux-x86
+          - size: x64
+            flag: -m64
+            openssl: linux-x86_64
 
     steps:
       - name: Install build dependencies
@@ -38,14 +49,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /opt/openssl
-          key: openssl-${{ env.OPENSSL_VERSION }}-linux-x86-gcc14
+          key: openssl-${{ env.OPENSSL_VERSION }}-linux-${{ matrix.size }}-gcc14
 
       - name: Build OpenSSL
         if: steps.openssl.outputs.cache-hit != 'true'
         run: |
           curl -sSL "https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL_VERSION/openssl-$OPENSSL_VERSION.tar.gz" | tar -xz
           cd "openssl-$OPENSSL_VERSION"
-          CC=gcc-14 ./Configure linux-x86 -m32 -fPIC no-shared no-tests --prefix=/opt/openssl --libdir=lib
+          CC=gcc-14 ./Configure ${{ matrix.openssl }} ${{ matrix.flag }} -fPIC no-shared no-tests --prefix=/opt/openssl --libdir=lib
           make -j2
           make install_sw
 
@@ -56,9 +67,9 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc-14 \
             -DCMAKE_CXX_COMPILER=g++-14 \
-            -DCMAKE_C_FLAGS=-m32 \
-            -DCMAKE_CXX_FLAGS=-m32 \
-            -DCMAKE_SHARED_LINKER_FLAGS=-m32 \
+            -DCMAKE_C_FLAGS=${{ matrix.flag }} \
+            -DCMAKE_CXX_FLAGS=${{ matrix.flag }} \
+            -DCMAKE_SHARED_LINKER_FLAGS=${{ matrix.flag }} \
             -DOPENSSL_ROOT_DIR=/opt/openssl
 
       - name: Build mysql
@@ -99,12 +110,13 @@ jobs:
       - name: Upload the Linux build
         uses: actions/upload-artifact@v4
         with:
-          name: MySQL-linux-x86
+          name: MySQL-linux-${{ matrix.size }}
           path: dist/
           if-no-files-found: error
           retention-days: 14
 
       - name: Upload the Linux build for SA-MP
+        if: matrix.size == 'x86'
         uses: actions/upload-artifact@v4
         with:
           name: MySQL-samp-linux-x86
